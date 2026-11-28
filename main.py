@@ -46,8 +46,10 @@ app = Flask(__name__, static_folder=".", static_url_path="")
 CORS(app)
 
 OUTPUT_DIR = "outputs"
+VAULT_DIR = "vault_files"
 SFX_DIR = "assets/sfx"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+os.makedirs(VAULT_DIR, exist_ok=True)
 os.makedirs(SFX_DIR, exist_ok=True)
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
@@ -56,27 +58,23 @@ PIXVERSE_API_KEY = os.environ.get("PIXVERSE_API_KEY")
 PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY")
 PEXELS_API_KEY = os.environ.get("PEXELS_API_KEY")
 MASTER_KEY = os.environ.get("MASTER_KEY") or os.environ.get("LINK_SECRET_KEY")
+FIREBASE_DB_URL = (os.environ.get("FIREBASE_DB_URL") or "").rstrip("/")
 
 GEMINI_PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 GEMINI_FALLBACK_MODEL = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 ALLOWED_DURATIONS = (5, 10)
+ALLOWED_UPLOAD_EXTS = {".mp4", ".mov", ".webm", ".mp3", ".wav", ".jpg", ".jpeg", ".png"}
 
 VOICE_MAP = {
-    "Bengali": "bn-BD-NabanitaNeural",
     "Bengali Female": "bn-BD-NabanitaNeural",
     "Bengali Male": "bn-BD-PradeepNeural",
     "English": "en-US-AriaNeural",
-    "Hindi": "hi-IN-SwaraNeural",
 }
 
 MEDIA_VAULT_CACHE = {}
-CUSTOM_ASSET_VAULT = {
-    "islamic_nasheed": [],
-    "science_space": [],
-    "tech_cinematic": [],
-}
+NEURON_VAULT_RECORDS = []
 LATEST_STOCK_LOCKED_URLS = []
 
 STATE_LOCK = threading.Lock()
@@ -100,6 +98,15 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def normalize_language(lang: str | None) -> str:
+    val = (lang or "").strip()
+    if val == "Bengali Male":
+        return "Bengali Male"
+    if val.lower() == "english":
+        return "English"
+    return "Bengali Female"
+
+
 def normalize_clip_seconds(val) -> int:
     try:
         if isinstance(val, str):
@@ -110,6 +117,14 @@ def normalize_clip_seconds(val) -> int:
     except Exception:
         return 5
     return 10 if n >= 8 else 5
+
+
+def make_neuron_token(label: str, tags: list[str]) -> str:
+    clean_tags = [re.sub(r"[^a-z0-9_]+", "_", t.strip().lower()).strip("_") for t in (tags or []) if t and t.strip()]
+    seed = f"{label}|{'|'.join(sorted(set(clean_tags)))}|{time.time_ns()}"
+    digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()[:10].upper()
+    prefix = (clean_tags[0][:6] if clean_tags else "NRN").upper()
+    return f"NRN-{prefix}-{digest}"
 
 
 def push_live_event(source: str, target: str, status: str, detail: str, is_fallback: bool = False):
@@ -143,7 +158,7 @@ def set_live_stage(stage_code: str, stage_label_bn: str, task_name: str | None =
             LIVE_MONITOR["total_requests"] += 1
 
 
-def check_firewall(require_master: bool = False, limit_per_min: int = 35) -> tuple[bool, str | None]:
+def check_firewall(require_master: bool = False, limit_per_min: int = 40) -> tuple[bool, str | None]:
     ip = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
     now = time.time()
     with STATE_LOCK:
@@ -174,11 +189,8 @@ def encrypt_payload(payload_obj, custom_key: str | None = None) -> dict:
     fernet = _get_fernet(custom_key)
     if fernet:
         token = fernet.encrypt(raw_bytes).decode("utf-8")
-        push_live_event("FirewallVault", "FernetCipher", "OK", f"ডেটা এনক্রিপ্ট হয়েছে ({digest})")
         return {"ok": True, "cipher": "fernet-sha256", "id": digest, "data": token}
-
     encoded = base64.urlsafe_b64encode(raw_bytes).decode("utf-8")
-    push_live_event("FirewallVault", "Base64Fallback", "FALLBACK", f"MASTER_KEY ছাড়া এনকোড ({digest})", is_fallback=True)
     return {"ok": True, "cipher": "base64_fallback", "id": digest, "data": encoded}
 
 
@@ -213,52 +225,104 @@ def decrypt_link(token: str, mode: str = "fernet-sha256") -> str | None:
     return None
 
 
-class MasterBrainNeuralEngine:
-    """কেন্দ্রীয় নিয়ন্ত্রক: Gemini Retry/Fallback, মিডিয়া সার্চ, ভল্ট এনক্রিপশন ও টেলিমেট্রি পরিচালনা করে।"""
+def _sync_vault_to_firebase(record: dict) -> None:
+    if not FIREBASE_DB_URL or not record.get("id"):
+        return
+    safe_rec = {k: v for k, v in record.items() if k != "local_path"}
+    try:
+        requests.put(f"{FIREBASE_DB_URL}/chitti_neuron_vault/{record['id']}.json", json=safe_rec, timeout=8)
+    except Exception:
+        pass
 
+
+def _delete_vault_from_firebase(item_id: str) -> None:
+    if not FIREBASE_DB_URL or not item_id:
+        return
+    try:
+        requests.delete(f"{FIREBASE_DB_URL}/chitti_neuron_vault/{item_id}.json", timeout=8)
+    except Exception:
+        pass
+
+
+def _load_vault_from_firebase() -> None:
+    if not FIREBASE_DB_URL:
+        return
+    try:
+        resp = requests.get(f"{FIREBASE_DB_URL}/chitti_neuron_vault.json", timeout=8)
+        if resp.status_code == 200 and isinstance(resp.json(), dict):
+            loaded = [v for v in resp.json().values() if isinstance(v, dict)]
+            loaded.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+            with STATE_LOCK:
+                existing_ids = {r.get("id") for r in NEURON_VAULT_RECORDS}
+                for item in loaded:
+                    if item.get("id") not in existing_ids:
+                        NEURON_VAULT_RECORDS.append(item)
+                        if isinstance(item.get("locked_url"), dict) and item["locked_url"].get("encrypted"):
+                            LATEST_STOCK_LOCKED_URLS.append(item["locked_url"])
+    except Exception:
+        pass
+
+
+def save_to_neuron_vault(kind: str, title: str, tags: list[str], local_path: str | None = None, locked_url: dict | None = None, meta: dict | None = None) -> dict:
+    clean_tags = [t.strip().lower() for t in (tags or []) if t and t.strip()]
+    item_id = hashlib.sha256(f"{kind}:{title}:{time.time_ns()}".encode("utf-8")).hexdigest()[:12]
+    neuron_token = make_neuron_token(title, clean_tags or [kind])
+    file_url = None
+    if local_path:
+        norm_p = local_path.replace("\\", "/")
+        if norm_p.startswith(f"{OUTPUT_DIR}/"):
+            file_url = f"/{OUTPUT_DIR}/{os.path.basename(local_path)}"
+        elif norm_p.startswith(f"{VAULT_DIR}/"):
+            file_url = f"/{VAULT_DIR}/{os.path.basename(local_path)}"
+
+    record = {
+        "id": item_id,
+        "neuron_token": neuron_token,
+        "kind": kind,
+        "title": title,
+        "tags": clean_tags,
+        "local_path": local_path,
+        "file_url": file_url,
+        "locked_url": locked_url,
+        "weight": 1,
+        "created_at": _now_iso(),
+        "meta": meta or {},
+    }
+    with STATE_LOCK:
+        NEURON_VAULT_RECORDS.insert(0, record)
+        NEURON_VAULT_RECORDS[:] = NEURON_VAULT_RECORDS[:150]
+    _sync_vault_to_firebase(record)
+    push_live_event("NeuronVault", "Firebase+Local", "OK", f"সেভ হয়েছে: {title} ({neuron_token})")
+    return record
+
+
+def match_neuron_clips(required_tags: list[str], limit: int = 3) -> list[dict]:
+    req_set = {t.strip().lower() for t in (required_tags or []) if t and t.strip()}
+    with STATE_LOCK:
+        pool = [r for r in NEURON_VAULT_RECORDS if r.get("kind") in ("video", "upload")]
+
+    scored = []
+    for r in pool:
+        r_tags = set(r.get("tags") or [])
+        overlap = len(req_set.intersection(r_tags))
+        score = overlap * 10 + int(r.get("weight") or 1)
+        if score > 0 or not req_set:
+            scored.append((score, r))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    matched = [item for _, item in scored[:limit]]
+    if matched:
+        tokens = ", ".join(m["neuron_token"] for m in matched[:2])
+        push_live_event("NeuronMatcher", "PartAssembler", "OK", f"ভল্ট থেকে ইনস্ট্যান্ট ম্যাচ: {tokens}")
+    return matched
+
+
+class MasterBrainNeuralEngine:
     def route_category(self, niche: str, topic: str) -> str:
         text = f"{niche} {topic}".lower()
-        if any(w in text for w in ["islam", "ইসলাম", "nasheed", "নাসিহ", "quran", "কোরআন"]):
-            return "islamic_nasheed"
         if any(w in text for w in ["nasa", "space", "planet", "rocket", "satellite", "গ্রহ", "রকেট", "মহাকাশ"]):
             return "science_space"
         return "tech_cinematic"
-
-    def search_nasa_library(self, query: str, media_type: str = "video", limit: int = 3) -> list:
-        clean_q = (query or "saturn rocket launch").strip()
-        cache_key = f"nasa:{media_type}:{clean_q.lower()}:{limit}"
-        if cache_key in MEDIA_VAULT_CACHE:
-            push_live_event("MasterBrain", "VaultCache(NASA)", "OK", f"ক্যাশ থেকে পাওয়া গেছে: {clean_q}")
-            return MEDIA_VAULT_CACHE[cache_key]
-
-        results = []
-        try:
-            push_live_event("MasterBrain", "NASA_API", "SYNCING", f"সার্চ হচ্ছে: {clean_q}")
-            resp = requests.get(
-                "https://images-api.nasa.gov/search",
-                params={"q": clean_q, "media_type": media_type},
-                timeout=12,
-            )
-            resp.raise_for_status()
-            items = resp.json().get("collection", {}).get("items", [])[:limit]
-            for item in items:
-                data_list = item.get("data") or []
-                links = item.get("links") or []
-                title = data_list[0].get("title") if data_list else clean_q
-                nasa_id = data_list[0].get("nasa_id") if data_list else None
-                preview_url = links[0].get("href") if links else None
-                results.append({
-                    "source": "nasa",
-                    "nasa_id": nasa_id,
-                    "title": title,
-                    "locked_preview": encrypt_link(preview_url) if preview_url else None,
-                })
-            push_live_event("NASA_API", "MasterBrain", "OK", f"{len(results)}টি NASA আইটেম এসেছে")
-        except Exception as exc:
-            push_live_event("NASA_API", "VaultFallback", "FALLBACK", f"NASA ত্রুটি: {str(exc)}", is_fallback=True)
-
-        MEDIA_VAULT_CACHE[cache_key] = results
-        return results
 
     def search_pixabay_videos(self, query: str, per_page: int = 3) -> list:
         if not PIXABAY_API_KEY:
@@ -284,10 +348,16 @@ class MasterBrainNeuralEngine:
                 if url:
                     locked = encrypt_link(url)
                     LATEST_STOCK_LOCKED_URLS.append(locked)
+                    save_to_neuron_vault(
+                        kind="video",
+                        title=f"Pixabay: {clean_q}",
+                        tags=["pixabay", "stock", clean_q],
+                        locked_url=locked,
+                    )
                     results.append({"source": "pixabay", "id": hit.get("id"), "locked_url": locked})
-            push_live_event("Pixabay_API", "MasterBrain", "OK", f"{len(results)}টি Pixabay ভিডিও এসেছে")
+            push_live_event("Pixabay_API", "NeuronVault", "OK", f"{len(results)}টি Pixabay ভিডিও ভল্টে যুক্ত হয়েছে")
         except Exception as exc:
-            push_live_event("Pixabay_API", "VaultFallback", "FALLBACK", f"Pixabay ত্রুটি: {str(exc)}", is_fallback=True)
+            push_live_event("Pixabay_API", "Fallback", "FALLBACK", f"Pixabay ত্রুটি: {str(exc)[:80]}", is_fallback=True)
 
         MEDIA_VAULT_CACHE[cache_key] = results
         return results
@@ -317,10 +387,16 @@ class MasterBrainNeuralEngine:
                 if mp4s:
                     locked = encrypt_link(mp4s[0]["link"])
                     LATEST_STOCK_LOCKED_URLS.append(locked)
+                    save_to_neuron_vault(
+                        kind="video",
+                        title=f"Pexels: {clean_q}",
+                        tags=["pexels", "stock", clean_q],
+                        locked_url=locked,
+                    )
                     results.append({"source": "pexels", "id": vid.get("id"), "locked_url": locked})
-            push_live_event("Pexels_API", "MasterBrain", "OK", f"{len(results)}টি Pexels ভিডিও এসেছে")
+            push_live_event("Pexels_API", "NeuronVault", "OK", f"{len(results)}টি Pexels ভিডিও ভল্টে যুক্ত হয়েছে")
         except Exception as exc:
-            push_live_event("Pexels_API", "VaultFallback", "FALLBACK", f"Pexels ত্রুটি: {str(exc)}", is_fallback=True)
+            push_live_event("Pexels_API", "Fallback", "FALLBACK", f"Pexels ত্রুটি: {str(exc)[:80]}", is_fallback=True)
 
         MEDIA_VAULT_CACHE[cache_key] = results
         return results
@@ -330,40 +406,32 @@ class MasterBrainNeuralEngine:
             raise RuntimeError("GEMINI_API_KEY সেট করা নেই।")
 
         sec = normalize_clip_seconds(clip_seconds)
+        lang_clean = normalize_language(language)
         prompt = f"""
-You are a short-form AI video director. Create a structured JSON plan for:
+Create a JSON video plan for:
 - Niche: {niche}
 - Topic: {topic}
-- Language: {language}
+- Language: {lang_clean}
 - Format: {format_type}
-- Allowed Clip Duration per Scene: strictly {sec} seconds (only 5 or 10 seconds allowed)
+- Allowed clip duration per scene: strictly {sec} seconds (only 5 or 10 seconds allowed)
 - Visual Style: {visual_style}
 
-Return ONLY valid JSON with these exact keys:
+Return ONLY valid JSON:
 {{
-  "title": "catchy title in {language}",
-  "hook": "strong 1-line hook in {language}",
-  "voiceover_script": "concise voiceover narration in {language}",
-  "thumbnail_prompt": "cinematic visual prompt in English",
+  "title": "title in {lang_clean}",
+  "hook": "hook in {lang_clean}",
+  "voiceover_script": "voiceover in {lang_clean}",
+  "neuron_tags": ["tag1", "tag2", "tag3"],
   "search_keywords": ["english stock keyword 1", "english stock keyword 2"],
   "scenes": [
     {{
       "scene_number": 1,
-      "duration": "{sec}s",
       "clip_seconds": {sec},
-      "visual_prompt": "detailed visual description in English",
-      "narration": "narration line in {language}",
-      "on_screen_text": "short overlay text in {language}",
+      "duration": "{sec}s",
+      "visual_prompt": "visual description in English",
+      "narration": "narration in {lang_clean}",
+      "on_screen_text": "short text in {lang_clean}",
       "sfx": "click"
-    }},
-    {{
-      "scene_number": 2,
-      "duration": "{sec}s",
-      "clip_seconds": {sec},
-      "visual_prompt": "detailed visual description in English",
-      "narration": "narration line in {language}",
-      "on_screen_text": "short overlay text in {language}",
-      "sfx": "whoosh"
     }}
   ]
 }}
@@ -382,99 +450,52 @@ Return ONLY valid JSON with these exact keys:
                         contents=prompt,
                         config=types.GenerateContentConfig(response_mime_type="application/json"),
                     )
-                    raw_text = (resp.text or "").strip()
-                    if raw_text.startswith("```"):
-                        raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE).strip()
-                    plan = json.loads(raw_text)
-                    for idx, sc in enumerate(plan.get("scenes") or []):
-                        sc["scene_number"] = idx + 1
+                    raw = (resp.text or "").strip()
+                    if raw.startswith("```"):
+                        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.IGNORECASE).strip()
+                    plan = json.loads(raw)
+                    for i, sc in enumerate(plan.get("scenes") or []):
+                        sc["scene_number"] = i + 1
                         sc["clip_seconds"] = normalize_clip_seconds(sc.get("clip_seconds", sec))
                         sc["duration"] = f"{sc['clip_seconds']}s"
-                    push_live_event(f"Gemini({model_name})", "MasterBrain", "OK", "স্ক্রিপ্ট ও সিন প্ল্যান সম্পন্ন")
+                    save_to_neuron_vault(
+                        kind="plan",
+                        title=plan.get("title") or topic,
+                        tags=[niche, topic, visual_style] + (plan.get("neuron_tags") or []),
+                        meta={"plan": plan},
+                    )
                     return plan
                 except Exception as exc:
                     last_err = exc
-                    err_str = str(exc)
-                    is_busy = "503" in err_str or "UNAVAILABLE" in err_str or "high demand" in err_str.lower() or "429" in err_str
-                    push_live_event(
-                        f"Gemini({model_name})",
-                        "RetryGate",
-                        "FALLBACK",
-                        f"সাময়িক চাপ ({attempt + 1}/3): {err_str[:90]}",
-                        is_fallback=True,
-                    )
+                    msg = str(exc)
+                    is_busy = "503" in msg or "UNAVAILABLE" in msg or "high demand" in msg.lower() or "429" in msg
+                    push_live_event(f"Gemini({model_name})", "RetryGate", "FALLBACK", f"চাপ ({attempt + 1}/3): {msg[:80]}", is_fallback=True)
                     if is_busy and attempt < 2:
                         time.sleep(1.5 * (attempt + 1))
                         continue
                     break
             if m_idx < len(models_to_try) - 1:
-                push_live_event("MasterBrain", "FallbackModel", "FALLBACK", f"{models_to_try[m_idx + 1]}-এ সুইচ হচ্ছে", is_fallback=True)
+                push_live_event("MasterBrain", "FallbackModel", "FALLBACK", f"{models_to_try[m_idx + 1]}-এ সুইচ", is_fallback=True)
 
-        raise RuntimeError(f"সার্ভারে এই মুহূর্তে অতিরিক্ত চাপ চলছে; কয়েক সেকেন্ড পর আবার চেষ্টা করুন। ({str(last_err)[:100]})")
+        raise RuntimeError(f"সার্ভারে এই মুহূর্তে চাপ বেশি আছে; একটু পর আবার চেষ্টা করুন। ({str(last_err)[:90]})")
 
     def monitor_snapshot(self) -> dict:
         with STATE_LOCK:
-            telemetry_copy = dict(LIVE_MONITOR)
-            telemetry_copy["recent_events"] = list(LIVE_MONITOR["recent_events"])
-
-        modules = [
-            {
-                "id": "gemini",
-                "name": "Master Brain (Gemini)",
-                "online": bool(GEMINI_API_KEY),
-                "model": f"{GEMINI_PRIMARY_MODEL} -> {GEMINI_FALLBACK_MODEL}",
-                "connects_to": ["Pixabay_API", "Pexels_API", "NASA_API"],
-                "capability": "স্ক্রিপ্ট, সিন প্ল্যান ও ৫s/১০s অটো ডিরেকশন",
-                "fallback": "503/429 এলে রিট্রাই ও ফলব্যাক মডেল",
-            },
-            {
-                "id": "stock_vault",
-                "name": "Pixabay, Pexels & NASA Vault",
-                "online": bool(PIXABAY_API_KEY or PEXELS_API_KEY or True),
-                "connects_to": ["MasterBrain", "VaultLock"],
-                "capability": "কীওয়ার্ড অনুযায়ী কপিরাইট-ফ্রি ভিডিও খোঁজা",
-                "fallback": "একটি সোর্স না পেলে অন্য সোর্স ও ক্যাশ ভল্ট",
-            },
-            {
-                "id": "master_lock",
-                "name": "Master Vault & Firewall",
-                "online": bool(MASTER_KEY),
-                "connects_to": ["VaultCache", "ExternalConnectors"],
-                "capability": "Fernet-SHA256 এনক্রিপশন ও রিকোয়েস্ট সুরক্ষা",
-                "fallback": "সঠিক Master Key ছাড়া ব্লক",
-            },
-            {
-                "id": "tts",
-                "name": "Edge-TTS & Voice Refiner",
-                "online": EDGE_TTS_AVAILABLE,
-                "connects_to": ["FFmpegRefiner", "OutputsFolder"],
-                "capability": "বাংলা ছেলে/মেয়ে ভয়েস তৈরি ও পরিশোধন",
-                "fallback": "ffmpeg না থাকলে নিরাপদ অডিও আউটপুট",
-            },
-            {
-                "id": "moviepy",
-                "name": "MoviePy (5s/10s + Skip + SFX)",
-                "online": MOVIEPY_AVAILABLE,
-                "connects_to": ["StockVault", "OutputsFolder"],
-                "capability": "শুধু ৫s ও ১০s ক্লিপ, স্কিপ সাপোর্ট ও বাটন সাউন্ড ইফেক্ট",
-                "fallback": "ColorClip ফলব্যাক ও অস্থায়ী ফাইল পরিষ্কার",
-            },
-        ]
-
+            tel = dict(LIVE_MONITOR)
+            tel["recent_events"] = list(LIVE_MONITOR["recent_events"])
+            vault_count = len(NEURON_VAULT_RECORDS)
         return {
             "server_time": _now_iso(),
             "secrets_exposed": False,
             "allowed_durations": list(ALLOWED_DURATIONS),
-            "telemetry": telemetry_copy,
-            "vault_stats": {
-                "cached_queries": len(MEDIA_VAULT_CACHE),
-                "categories": {k: len(v) for k, v in CUSTOM_ASSET_VAULT.items()},
-            },
-            "modules": modules,
+            "firebase_enabled": bool(FIREBASE_DB_URL),
+            "telemetry": tel,
+            "vault_stats": {"neuron_items": vault_count, "cached_queries": len(MEDIA_VAULT_CACHE)},
         }
 
 
 neural_brain = MasterBrainNeuralEngine()
+_load_vault_from_firebase()
 
 
 def _clean_tts_text(text: str) -> str:
@@ -502,37 +523,41 @@ async def _save_tts_audio(text: str, voice: str, out_path: str, rate: str = "-4%
     await communicate.save(out_path)
 
 
-def generate_free_tts(text: str, language: str = "Bengali Female", rate: str = "-4%", pitch: str = "+1Hz") -> dict:
+def generate_free_tts(text: str, language: str = "Bengali Female") -> dict:
     if not EDGE_TTS_AVAILABLE:
         return {"ok": False, "error": "edge-tts ইনস্টল করা নেই।"}
     cleaned = _clean_tts_text(text)
     if not cleaned:
-        return {"ok": False, "error": "ভয়েসের জন্য কোনো টেক্সট দেওয়া হয়নি।"}
+        return {"ok": False, "error": "ভয়েসের জন্য টেক্সট দেওয়া হয়নি।"}
 
-    voice = VOICE_MAP.get(language, "bn-BD-NabanitaNeural")
+    lang_clean = normalize_language(language)
+    voice = VOICE_MAP.get(lang_clean, "bn-BD-NabanitaNeural")
     ts = int(time.time())
     raw_path = os.path.join(OUTPUT_DIR, f"tts_raw_{ts}.mp3")
     final_path = os.path.join(OUTPUT_DIR, f"tts_clean_{ts}.mp3")
-    set_live_stage("TTS_SYNTHESIS", "ভয়েস তৈরি ও পরিশোধন চলছে...", f"Edge-TTS ({voice})", count_request=True)
+    set_live_stage("TTS_SYNTHESIS", "ভয়েস তৈরি ও সেভ হচ্ছে...", f"Edge-TTS ({voice})", count_request=True)
     try:
-        asyncio.run(_save_tts_audio(cleaned, voice, raw_path, rate=rate, pitch=pitch))
+        asyncio.run(_save_tts_audio(cleaned, voice, raw_path))
         if not os.path.exists(raw_path) or os.path.getsize(raw_path) == 0:
-            return {"ok": False, "error": "অডিও তৈরি হয়নি; ভাষা ও টেক্সট যাচাই করুন।"}
+            return {"ok": False, "error": "অডিও তৈরি হয়নি।"}
+        chosen_path = raw_path
+        refined = False
         if _refine_audio_with_ffmpeg(raw_path, final_path):
-            if os.path.exists(raw_path):
+            try:
                 os.remove(raw_path)
-            push_live_event("AudioRefiner", "OutputsFolder", "OK", f"পরিশোধিত অডিও: {os.path.basename(final_path)}")
-            return {"ok": True, "voice": voice, "refined": True, "file": f"/{OUTPUT_DIR}/{os.path.basename(final_path)}"}
-        fb_name = f"tts_{ts}.mp3"
-        os.replace(raw_path, os.path.join(OUTPUT_DIR, fb_name))
-        return {"ok": True, "voice": voice, "refined": False, "file": f"/{OUTPUT_DIR}/{fb_name}"}
+            except Exception:
+                pass
+            chosen_path = final_path
+            refined = True
+        rec = save_to_neuron_vault(kind="audio", title=f"TTS ({lang_clean})", tags=["tts", "voice", lang_clean], local_path=chosen_path)
+        return {"ok": True, "voice": voice, "refined": refined, "file": rec["file_url"], "neuron_token": rec["neuron_token"]}
     except Exception as exc:
         if os.path.exists(raw_path):
             try:
                 os.remove(raw_path)
             except Exception:
                 pass
-        return {"ok": False, "error": f"TTS তৈরি করতে সমস্যা হয়েছে: {str(exc)}"}
+        return {"ok": False, "error": f"TTS সমস্যা: {str(exc)}"}
     finally:
         set_live_stage("IDLE", "প্রস্তুত (IDLE)", None, count_request=False)
 
@@ -542,60 +567,6 @@ def _resolve_video_size(format_type: str | None) -> tuple[int, int]:
     if "short" in fmt or "9:16" in fmt or "reel" in fmt:
         return (360, 640)
     return (640, 360)
-
-
-def _collect_candidate_locked_urls(category: str | None = None) -> list[dict]:
-    candidates = [x for x in reversed(LATEST_STOCK_LOCKED_URLS) if isinstance(x, dict) and x.get("encrypted")]
-    pool = CUSTOM_ASSET_VAULT.get(category, []) if category else [i for v in CUSTOM_ASSET_VAULT.values() for i in v]
-    for item in reversed(pool):
-        if isinstance(item, dict) and item.get("encrypted"):
-            candidates.append(item)
-    for cache_val in reversed(list(MEDIA_VAULT_CACHE.values())):
-        if isinstance(cache_val, list):
-            for entry in cache_val:
-                if isinstance(entry, dict):
-                    locked = entry.get("locked_url") or entry.get("locked_preview")
-                    if isinstance(locked, dict) and locked.get("encrypted"):
-                        candidates.append(locked)
-    seen, unique = set(), []
-    for c in candidates:
-        cid = c.get("id") or c.get("encrypted")[:20]
-        if cid not in seen:
-            seen.add(cid)
-            unique.append(c)
-    return unique
-
-
-def _download_stock_clip(locked_obj: dict, dest_path: str) -> bool:
-    url = decrypt_link(locked_obj.get("encrypted", ""), mode=locked_obj.get("mode") or "fernet-sha256")
-    if not url or not url.startswith(("http://", "https://")):
-        return False
-    try:
-        push_live_event("StockVault", "Downloader", "SYNCING", f"ক্লিপ ডাউনলোড হচ্ছে ({locked_obj.get('id', 'link')})")
-        with requests.get(url, stream=True, timeout=15) as r:
-            r.raise_for_status()
-            ct = (r.headers.get("content-type") or "").lower()
-            if "text/html" in ct or "image/" in ct:
-                return False
-            written = 0
-            with open(dest_path, "wb") as f:
-                for chunk in r.iter_content(chunk_size=65536):
-                    if chunk:
-                        written += len(chunk)
-                        if written > 25 * 1024 * 1024:
-                            break
-                        f.write(chunk)
-        ok = os.path.exists(dest_path) and os.path.getsize(dest_path) > 1024
-        if ok:
-            push_live_event("Downloader", "MoviePy", "OK", "স্টক ক্লিপ ডাউনলোড সম্পন্ন")
-        return ok
-    except Exception:
-        if os.path.exists(dest_path):
-            try:
-                os.remove(dest_path)
-            except Exception:
-                pass
-        return False
 
 
 def _slice_video(clip, end_t: float):
@@ -616,10 +587,10 @@ def _trim_and_resize_clip(src_video_path: str, target_seconds: int, size: tuple[
     try:
         dur = float(clip.duration or 0)
         if dur <= 0:
-            raise ValueError("ভিডিওর দৈর্ঘ্য পাওয়া যায়নি")
+            raise ValueError("ক্লিপের দৈর্ঘ্য পাওয়া যায়নি")
         end_t = min(float(sec), dur)
-        sub = _slice_video(clip, end_t)
-        return _resize_video(sub, size)
+        sliced = _slice_video(clip, end_t)
+        return _resize_video(sliced, size)
     except Exception:
         clip.close()
         raise
@@ -628,28 +599,53 @@ def _trim_and_resize_clip(src_video_path: str, target_seconds: int, size: tuple[
 def _attach_optional_sfx(video_clip, sfx_name: str | None = None):
     if not sfx_name or sfx_name == "none":
         return video_clip
-    sfx_path = os.path.join(SFX_DIR, f"{sfx_name}.mp3")
-    if not os.path.exists(sfx_path):
-        sfx_path = os.path.join(SFX_DIR, f"{sfx_name}.wav")
-    if not os.path.exists(sfx_path):
-        return video_clip
-    try:
-        sfx_audio = AudioFileClip(sfx_path)
-        sfx_dur = min(float(sfx_audio.duration or 0.4), float(video_clip.duration or 5.0))
-        if MOVIEPY_V2 and hasattr(sfx_audio, "subclipped"):
-            sfx_audio = sfx_audio.subclipped(0, sfx_dur)
-        elif hasattr(sfx_audio, "subclip"):
-            sfx_audio = sfx_audio.subclip(0, sfx_dur)
-        if hasattr(sfx_audio, "with_volume_scaled"):
-            sfx_audio = sfx_audio.with_volume_scaled(0.22)
-        elif hasattr(sfx_audio, "volumex"):
-            sfx_audio = sfx_audio.volumex(0.22)
-        if video_clip.audio:
-            comp = CompositeAudioClip([video_clip.audio, sfx_audio])
-            return video_clip.with_audio(comp) if hasattr(video_clip, "with_audio") else video_clip.set_audio(comp)
-        return video_clip.with_audio(sfx_audio) if hasattr(video_clip, "with_audio") else video_clip.set_audio(sfx_audio)
-    except Exception:
-        return video_clip
+    for ext in (".mp3", ".wav"):
+        p = os.path.join(SFX_DIR, f"{sfx_name}{ext}")
+        if os.path.exists(p):
+            try:
+                sfx_audio = AudioFileClip(p)
+                dur = min(float(sfx_audio.duration or 0.4), float(video_clip.duration or 5.0))
+                if MOVIEPY_V2 and hasattr(sfx_audio, "subclipped"):
+                    sfx_audio = sfx_audio.subclipped(0, dur)
+                elif hasattr(sfx_audio, "subclip"):
+                    sfx_audio = sfx_audio.subclip(0, dur)
+                if hasattr(sfx_audio, "with_volume_scaled"):
+                    sfx_audio = sfx_audio.with_volume_scaled(0.22)
+                elif hasattr(sfx_audio, "volumex"):
+                    sfx_audio = sfx_audio.volumex(0.22)
+                if video_clip.audio:
+                    comp = CompositeAudioClip([video_clip.audio, sfx_audio])
+                    return video_clip.with_audio(comp) if hasattr(video_clip, "with_audio") else video_clip.set_audio(comp)
+                return video_clip.with_audio(sfx_audio) if hasattr(video_clip, "with_audio") else video_clip.set_audio(sfx_audio)
+            except Exception:
+                pass
+    return video_clip
+
+
+def _load_source_for_neuron_item(record: dict, dest_tmp: str) -> str | None:
+    lp = record.get("local_path")
+    if lp and os.path.exists(lp) and os.path.getsize(lp) > 1024:
+        return lp
+    locked = record.get("locked_url")
+    if isinstance(locked, dict) and locked.get("encrypted"):
+        url = decrypt_link(locked["encrypted"], mode=locked.get("mode") or "fernet-sha256")
+        if url and url.startswith(("http://", "https://")):
+            try:
+                with requests.get(url, stream=True, timeout=15) as r:
+                    r.raise_for_status()
+                    with open(dest_tmp, "wb") as f:
+                        written = 0
+                        for ch in r.iter_content(chunk_size=65536):
+                            if ch:
+                                written += len(ch)
+                                if written > 25 * 1024 * 1024:
+                                    break
+                                f.write(ch)
+                if os.path.exists(dest_tmp) and os.path.getsize(dest_tmp) > 1024:
+                    return dest_tmp
+            except Exception:
+                pass
+    return None
 
 
 @app.route("/api/health", methods=["GET"])
@@ -662,6 +658,7 @@ def api_health():
         "edge_tts_available": EDGE_TTS_AVAILABLE,
         "moviepy_available": MOVIEPY_AVAILABLE,
         "allowed_durations": list(ALLOWED_DURATIONS),
+        "supported_languages": list(VOICE_MAP.keys()),
         "current_stage": st["current_stage"],
         "stage_label_bn": st["stage_label_bn"],
     })
@@ -681,7 +678,7 @@ def api_generate_plan():
     body = request.get_json(silent=True) or {}
     niche = (body.get("niche") or "Tech & AI").strip()
     topic = (body.get("topic") or "").strip()
-    language = (body.get("language") or "Bengali Female").strip()
+    language = normalize_language(body.get("language"))
     format_type = (body.get("format_type") or "Short Video (9:16)").strip()
     visual_style = (body.get("visual_style") or "Cinematic Dark AI").strip()
     sec = normalize_clip_seconds(body.get("clip_seconds") or body.get("duration") or 5)
@@ -689,27 +686,21 @@ def api_generate_plan():
     if not topic:
         return jsonify({"ok": False, "error": "অনুগ্রহ করে একটি Topic লিখুন।"}), 400
 
-    set_live_stage("PLAN_GENERATION", "Gemini স্ক্রিপ্ট ও মিডিয়া সংযোগ চলছে...", topic[:40], count_request=True)
+    set_live_stage("PLAN_GENERATION", "স্ক্রিপ্ট ও মিডিয়া ভল্ট সিঙ্ক চলছে...", topic[:40], count_request=True)
     try:
         plan = neural_brain.generate_plan_with_retry(niche, topic, language, format_type, sec, visual_style)
         keywords = plan.get("search_keywords") or [topic]
         primary_q = keywords[0] if keywords else topic
-        cat = neural_brain.route_category(niche, topic)
-
+        matched_local = match_neuron_clips([niche, topic, visual_style] + (plan.get("neuron_tags") or []), limit=2)
         pix_res = neural_brain.search_pixabay_videos(primary_q, per_page=2)
         pex_res = neural_brain.search_pexels_videos(primary_q, per_page=2)
-        nasa_res = neural_brain.search_nasa_library(primary_q, limit=2) if cat == "science_space" else []
-
         return jsonify({
             "ok": True,
             "clip_seconds": sec,
+            "language": language,
             "plan": plan,
-            "media_sources": {
-                "category": cat,
-                "pixabay_count": len(pix_res),
-                "pexels_count": len(pex_res),
-                "nasa_count": len(nasa_res),
-            },
+            "neuron_matches": [m["neuron_token"] for m in matched_local],
+            "media_sources": {"pixabay_count": len(pix_res), "pexels_count": len(pex_res), "vault_matches": len(matched_local)},
         })
     except Exception as exc:
         push_live_event("MasterBrain", "Client", "ERROR", str(exc))
@@ -724,7 +715,7 @@ def api_tts():
     if not ok:
         return jsonify({"ok": False, "error": err}), 429
     body = request.get_json(silent=True) or {}
-    res = generate_free_tts(body.get("text", ""), language=body.get("language", "Bengali Female"))
+    res = generate_free_tts(body.get("text", ""), language=normalize_language(body.get("language")))
     return jsonify(res), (200 if res.get("ok") else 400)
 
 
@@ -741,37 +732,50 @@ def api_build_clips():
     raw_durations = body.get("durations") or [body.get("clip_seconds", 5)]
     durations = [normalize_clip_seconds(d) for d in raw_durations][:4]
     skipped = set(int(x) for x in (body.get("skipped_scenes") or []) if str(x).isdigit())
+    tags = body.get("tags") or []
+    topic_hint = (body.get("topic") or "").strip()
     size = _resolve_video_size(body.get("format_type"))
     sfx_name = body.get("sfx") or "click"
 
     active_durations = [d for idx, d in enumerate(durations) if idx not in skipped]
     if not active_durations:
-        return jsonify({"ok": False, "error": "সবগুলো ক্লিপ স্কিপ করা হয়েছে; অন্তত একটি ক্লিপ চালু রাখুন।"}), 400
+        return jsonify({"ok": False, "error": "সব ক্লিপ স্কিপ করা হয়েছে; অন্তত একটি ক্লিপ রাখুন।"}), 400
 
-    set_live_stage("VIDEO_RENDER", f"{active_durations}s ক্লিপ রেন্ডার হচ্ছে...", "MoviePy Sequencer", count_request=True)
+    set_live_stage("VIDEO_RENDER", f"রিয়েল {active_durations}s ক্লিপ রেন্ডার হচ্ছে...", "MoviePy Sequencer", count_request=True)
     ts = int(time.time())
-    out_name = f"clip_{'_'.join(map(str, active_durations))}s_{ts}.mp4"
+    out_name = f"neuron_{'_'.join(map(str, active_durations))}s_{ts}.mp4"
     out_path = os.path.join(OUTPUT_DIR, out_name)
 
     built_clips = []
     temp_files = []
     final_video = None
     try:
-        candidates = _collect_candidate_locked_urls()
+        neuron_candidates = match_neuron_clips(tags, limit=len(active_durations) + 2)
+        if not neuron_candidates:
+            with STATE_LOCK:
+                neuron_candidates = [r for r in NEURON_VAULT_RECORDS if r.get("kind") in ("video", "upload")][:4]
+
+        if not neuron_candidates:
+            q = topic_hint or " ".join([str(t) for t in tags if t]).strip() or "technology"
+            neural_brain.search_pixabay_videos(q, per_page=2)
+            neural_brain.search_pexels_videos(q, per_page=2)
+            with STATE_LOCK:
+                neuron_candidates = [r for r in NEURON_VAULT_RECORDS if r.get("kind") in ("video", "upload")][:4]
+
         for idx, sec in enumerate(active_durations):
             tmp_dl = os.path.join(OUTPUT_DIR, f"dl_{ts}_{idx}.mp4")
             temp_files.append(tmp_dl)
-            downloaded = False
-            if idx < len(candidates):
-                downloaded = _download_stock_clip(candidates[idx], tmp_dl)
-            if not downloaded:
-                for cand in candidates[:3]:
-                    if _download_stock_clip(cand, tmp_dl):
-                        downloaded = True
+            src_file = None
+            if idx < len(neuron_candidates):
+                src_file = _load_source_for_neuron_item(neuron_candidates[idx], tmp_dl)
+            if not src_file:
+                for cand in neuron_candidates[:4]:
+                    src_file = _load_source_for_neuron_item(cand, tmp_dl)
+                    if src_file:
                         break
 
-            if downloaded:
-                c = _trim_and_resize_clip(tmp_dl, sec, size)
+            if src_file:
+                c = _trim_and_resize_clip(src_file, sec, size)
             else:
                 push_live_event("MoviePy", "ColorClipFallback", "FALLBACK", f"{sec}s ডিফল্ট ক্লিপ তৈরি হয়েছে", is_fallback=True)
                 c = ColorClip(size=size, color=(15, 23, 42), duration=float(sec))
@@ -781,11 +785,19 @@ def api_build_clips():
 
         final_video = built_clips[0] if len(built_clips) == 1 else concatenate_videoclips(built_clips, method="compose")
         final_video.write_videofile(out_path, fps=24, codec="libx264", audio_codec="aac", logger=None)
+
+        saved_rec = save_to_neuron_vault(
+            kind="video",
+            title=f"Clip ({'_'.join(map(str, active_durations))}s)",
+            tags=["rendered", "neuron_part"] + [str(t) for t in tags],
+            local_path=out_path,
+        )
         return jsonify({
             "ok": True,
             "durations": active_durations,
-            "file": f"/{OUTPUT_DIR}/{out_name}",
-            "merged_file": f"/{OUTPUT_DIR}/{out_name}",
+            "file": saved_rec["file_url"],
+            "merged_file": saved_rec["file_url"],
+            "neuron_token": saved_rec["neuron_token"],
         })
     except Exception as exc:
         return jsonify({"ok": False, "error": f"ভিডিও রেন্ডার করতে সমস্যা হয়েছে: {str(exc)}"}), 500
@@ -807,6 +819,71 @@ def api_build_clips():
                 except Exception:
                     pass
         set_live_stage("IDLE", "প্রস্তুত (IDLE)", None, count_request=False)
+
+
+@app.route("/api/vault/upload", methods=["POST"])
+def api_vault_upload():
+    ok, err = check_firewall(require_master=False)
+    if not ok:
+        return jsonify({"ok": False, "error": err}), 429
+
+    if "file" not in request.files:
+        return jsonify({"ok": False, "error": "আপলোড করার জন্য কোনো ফাইল নির্বাচন করা হয়নি।"}), 400
+
+    f = request.files["file"]
+    if not f or not f.filename:
+        return jsonify({"ok": False, "error": "ফাইলের নাম পাওয়া যায়নি।"}), 400
+
+    ext = os.path.splitext(f.filename)[1].lower()
+    if ext not in ALLOWED_UPLOAD_EXTS:
+        return jsonify({"ok": False, "error": f"এই ফাইল ফরম্যাট ({ext}) অনুমোদিত নয়।"}), 400
+
+    raw_tags = (request.form.get("tags") or "custom_upload,copyright_free").split(",")
+    title = (request.form.get("title") or os.path.splitext(f.filename)[0]).strip()
+    safe_name = f"up_{int(time.time())}_{hashlib.md5(f.filename.encode('utf-8')).hexdigest()[:8]}{ext}"
+    dest = os.path.join(VAULT_DIR, safe_name)
+    f.save(dest)
+
+    kind = "audio" if ext in (".mp3", ".wav") else "video"
+    rec = save_to_neuron_vault(kind=kind, title=title, tags=raw_tags, local_path=dest, meta={"uploaded": True})
+    return jsonify({"ok": True, "item": rec})
+
+
+@app.route("/api/vault/items", methods=["GET"])
+def api_vault_items():
+    with STATE_LOCK:
+        items = [
+            {
+                "id": r["id"],
+                "neuron_token": r["neuron_token"],
+                "kind": r["kind"],
+                "title": r["title"],
+                "tags": r["tags"],
+                "file_url": r.get("file_url"),
+                "created_at": r.get("created_at"),
+            }
+            for r in NEURON_VAULT_RECORDS
+        ]
+    return jsonify({"ok": True, "items": items})
+
+
+@app.route("/api/vault/delete/<item_id>", methods=["DELETE", "POST"])
+def api_vault_delete(item_id):
+    with STATE_LOCK:
+        target = next((r for r in NEURON_VAULT_RECORDS if r["id"] == item_id), None)
+        if not target:
+            return jsonify({"ok": False, "error": "আইটেমটি পাওয়া যায়নি।"}), 404
+        NEURON_VAULT_RECORDS[:] = [r for r in NEURON_VAULT_RECORDS if r["id"] != item_id]
+
+    _delete_vault_from_firebase(item_id)
+    lp = target.get("local_path")
+    if lp and os.path.exists(lp) and (lp.startswith(VAULT_DIR) or lp.startswith(OUTPUT_DIR)):
+        try:
+            os.remove(lp)
+        except Exception:
+            pass
+    push_live_event("NeuronVault", "Delete", "OK", f"মুছে ফেলা হয়েছে: {target.get('title')}")
+    return jsonify({"ok": True, "deleted_id": item_id})
 
 
 @app.route("/api/vault/encrypt", methods=["POST"])
@@ -838,6 +915,11 @@ def api_vault_decrypt():
 @app.route(f"/{OUTPUT_DIR}/<path:filename>", methods=["GET"])
 def serve_output_file(filename):
     return send_from_directory(OUTPUT_DIR, filename, as_attachment=False)
+
+
+@app.route(f"/{VAULT_DIR}/<path:filename>", methods=["GET"])
+def serve_vault_file(filename):
+    return send_from_directory(VAULT_DIR, filename, as_attachment=False)
 
 
 @app.route("/", methods=["GET"])
