@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Video Production Studio (5s / 10s)</title>
+  <title>AI Video Production Studio</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -25,44 +25,49 @@
       color: var(--text);
       line-height: 1.5;
     }
-    .wrap { max-width: 1060px; margin: 0 auto; padding: 24px 16px 60px; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 20px 14px 64px; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 22px;
+      gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
     }
-    h1 { margin: 0; font-size: 1.35rem; }
-    .sub { color: var(--muted); font-size: 0.88rem; }
-    .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .badge, .stage-pill {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 7px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border);
-      font-size: 0.84rem;
+    h1 { margin: 0; font-size: 1.3rem; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+    .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border);
+      font-size: 0.82rem;
     }
-    .stage-pill { color: var(--accent); }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
     .dot.ok { background: var(--success); }
     .dot.err { background: var(--danger); }
     .dot.busy { background: var(--accent); }
     .card {
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px; margin-bottom: 18px;
+      border-radius: 14px; padding: 16px; margin-bottom: 16px;
     }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    label { display: block; font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
     input, select {
       width: 100%; padding: 10px 12px; border-radius: 9px;
       border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
     }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
     button {
-      cursor: pointer; border: none; border-radius: 10px; padding: 10px 16px;
+      cursor: pointer; border: none; border-radius: 10px; padding: 10px 15px;
       font-weight: 600; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2));
     }
-    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    button.mini { padding: 6px 11px; font-size: 0.8rem; border-radius: 8px; }
     button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    button.danger-btn { background: rgba(239,68,68,0.18); border: 1px solid rgba(239,68,68,0.45); color: #fecaca; }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
     pre {
       background: var(--panel-2); padding: 12px; border-radius: 10px;
-      white-space: pre-wrap; font-size: 0.88rem; overflow-x: auto;
+      white-space: pre-wrap; font-size: 0.85rem; overflow-x: auto;
+    }
+    .err {
+      color: #fecaca; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4);
+      padding: 12px; border-radius: 10px; display: none; margin-bottom: 14px;
     }
     .scene {
       background: var(--panel-2); border: 1px solid var(--border);
@@ -71,17 +76,13 @@
     .scene-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
     .skip-label { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 0.84rem; cursor: pointer; margin: 0; }
     .skip-label input { width: auto; }
-    .err {
-      color: #fecaca; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4);
-      padding: 12px; border-radius: 10px; display: none; margin-bottom: 14px;
+    .vault-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; margin-top: 8px; user-select: none;
     }
-    #result, #monitor-panel { display: none; }
-    .mod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
-    .mod-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.84rem; }
-    .mod-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 4px; }
-    .tag-on { color: var(--success); font-size: 0.78rem; }
-    .tag-off { color: var(--muted); font-size: 0.78rem; }
-    .ev-row { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 6px; font-size: 0.82rem; }
+    .token-badge { font-size: 0.75rem; color: var(--accent); font-family: monospace; }
+    #files-drawer, #media-card, #result { display: none; }
   </style>
 </head>
 <body>
@@ -89,24 +90,23 @@
     <header>
       <div>
         <h1>AI Video Production Studio</h1>
-        <div class="sub">Gemini Script · Pixabay, Pexels &amp; NASA Vault · Refined TTS · 5s/10s Clips</div>
+        <div class="sub">Bangla &amp; English · 5s/10s Clips · Neuron Vault · Firebase Sync</div>
       </div>
       <div class="header-right">
-        <div class="stage-pill"><span class="dot" id="stage-dot"></span><span id="live-stage-badge">প্রস্তুত (IDLE)</span></div>
-        <div class="badge"><span class="dot" id="dot"></span><span id="status">চেক হচ্ছে...</span></div>
-        <button type="button" class="secondary" id="monitor-toggle-btn">Live Brain Monitor</button>
+        <div class="pill"><span class="dot" id="stage-dot"></span><span id="live-stage-badge">প্রস্তুত (IDLE)</span></div>
+        <div class="pill"><span class="dot" id="dot"></span><span id="status">চেক হচ্ছে...</span></div>
+        <button type="button" class="mini secondary" id="files-btn">ফাইল</button>
       </div>
     </header>
 
     <div class="err" id="err"></div>
 
-    <div class="card" id="monitor-panel">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <strong>Real-Time Connection, Firewall &amp; Signal Flow</strong>
-        <span class="sub" id="monitor-sync-meta">সিঙ্ক হচ্ছে...</span>
+    <div class="card" id="files-drawer">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <strong>Auto-Saved Vault Files (লং-প্রেস বা ডিলিট আইকনে চাপুন)</strong>
+        <button type="button" class="mini secondary" id="refresh-files-btn">রিফ্রেশ</button>
       </div>
-      <div class="mod-grid" id="monitor-modules"></div>
-      <div id="monitor-events" style="margin-top:10px;"></div>
+      <div id="vault-items-list" style="margin-top:8px;"></div>
     </div>
 
     <form class="card" id="form">
@@ -115,9 +115,9 @@
           <label for="niche">Niche</label>
           <select id="niche">
             <option value="Tech & AI">Tech &amp; AI</option>
+            <option value="Science & Space">Science &amp; Space</option>
             <option value="Mystery & Thriller">Mystery &amp; Thriller</option>
             <option value="Motivation & Story">Motivation &amp; Story</option>
-            <option value="Science & Space">Science &amp; Space</option>
           </select>
         </div>
         <div>
@@ -125,30 +125,29 @@
           <input id="topic" type="text" placeholder="যেমন: এআই কীভাবে কাজ করে?" required />
         </div>
         <div>
-          <label for="language">Voice &amp; Language</label>
+          <label for="language">Language &amp; Voice (বাংলা / English)</label>
           <select id="language">
-            <option value="Bengali Female" selected>বাংলা · মেয়েদের কণ্ঠ (Female)</option>
-            <option value="Bengali Male">বাংলা · ছেলেদের কণ্ঠ (Male)</option>
-            <option value="English">English</option>
-            <option value="Hindi">Hindi</option>
+            <option value="Bengali Female" selected>বাংলা · মেয়েদের কণ্ঠ (Bangla Female)</option>
+            <option value="Bengali Male">বাংলা · ছেলেদের কণ্ঠ (Bangla Male)</option>
+            <option value="English">English Voice</option>
           </select>
         </div>
         <div>
           <label for="format_type">Video Size &amp; Format</label>
           <select id="format_type">
-            <option value="Short Video (9:16)" selected>Short Video (9:16 · Reels/Shorts)</option>
-            <option value="Long Video (16:9)">Long Video (16:9 · YouTube)</option>
+            <option value="Short Video (9:16)" selected>Short Video (9:16)</option>
+            <option value="Long Video (16:9)">Long Video (16:9)</option>
           </select>
         </div>
         <div>
           <label for="clip_seconds">Clip Duration (শুধু 5s ও 10s)</label>
           <select id="clip_seconds">
-            <option value="5" selected>5 seconds (দ্রুত ও স্কিপ সাপোর্ট)</option>
-            <option value="10">10 seconds (পূর্ণ ক্লিপ)</option>
+            <option value="5" selected>5 seconds</option>
+            <option value="10">10 seconds</option>
           </select>
         </div>
         <div>
-          <label for="visual_style">Visual Style &amp; AI SFX</label>
+          <label for="visual_style">Visual Style &amp; SFX</label>
           <select id="visual_style">
             <option value="Cinematic Dark AI">Cinematic Dark AI (Button SFX)</option>
             <option value="3D Animation">3D Animation (Whoosh SFX)</option>
@@ -158,14 +157,14 @@
       </div>
       <div class="actions">
         <button type="submit" id="gen-btn">Generate Script &amp; Plan</button>
-        <button type="button" class="secondary" id="tts-btn">Generate Refined Voice (TTS)</button>
-        <button type="button" class="secondary" id="clip-btn">Build Selected 5s/10s Clip</button>
-        <button type="button" class="secondary" id="seq-btn">Build Non-Skipped 5s Sequence</button>
+        <button type="button" class="secondary" id="tts-btn">Generate Voice (TTS)</button>
+        <button type="button" class="secondary" id="clip-btn">Build 5s/10s Clip</button>
+        <button type="button" class="secondary" id="seq-btn">Build Non-Skipped Sequence</button>
       </div>
     </form>
 
-    <div class="card" id="media-card" style="display:none;">
-      <label>Audio / Clip Output &amp; Live Activity</label>
+    <div class="card" id="media-card">
+      <label>Output Preview</label>
       <div id="media-out"></div>
     </div>
 
@@ -175,43 +174,54 @@
         <p id="hook" style="color:var(--accent);"></p>
         <label>Voiceover Script</label>
         <pre id="script"></pre>
-        <div class="actions">
-          <button type="button" class="secondary" id="copy-btn">Script Copy</button>
-          <button type="button" class="secondary" id="dl-btn">JSON Download</button>
-        </div>
       </div>
       <div class="card">
-        <label>Scenes (প্রয়োজনে ৫ সেকেন্ডের যেকোনো সিন Skip করতে পারবেন)</label>
+        <label>Scenes (প্রয়োজনে ৫s/১০s ক্লিপ Skip করতে পারবেন)</label>
         <div id="scenes"></div>
-      </div>
-      <div class="card">
-        <label>Connected APIs &amp; Vault Status</label>
-        <pre id="api-info"></pre>
       </div>
     </div>
 
     <div class="card">
-      <label>Master Key Encrypted Vault (অন্য সফটওয়্যার বা ডাটাবেস শেয়ারিংয়ের জন্য)</label>
-      <div class="grid">
+      <strong>বাইরে থেকে / মোবাইল থেকে কপিরাইট-মুক্ত মিডিয়া ভল্টে রাখুন</strong>
+      <div class="grid" style="margin-top:10px;">
         <div>
-          <input id="master_key_input" type="password" placeholder="X-Master-Key লিখুন" />
+          <label for="upload_file">ভিডিও বা অডিও ফাইল</label>
+          <input id="upload_file" type="file" accept="video/*,audio/*,image/*" />
         </div>
         <div>
-          <input id="vault_text_input" type="text" placeholder="এনক্রিপ্ট বা ডিক্রিপ্ট করার ডেটা/টোকেন দিন" />
+          <label for="upload_tags">নিউরন ট্যাগ (কমা দিয়ে লিখুন)</label>
+          <input id="upload_tags" type="text" placeholder="যেমন: mobile_shot, dark_tech, 5s_ready" />
         </div>
       </div>
       <div class="actions">
-        <button type="button" class="secondary" id="enc-btn">Encrypt Data</button>
-        <button type="button" class="secondary" id="dec-btn">Decrypt Data</button>
+        <button type="button" class="secondary" id="upload-vault-btn">Save to Neuron Vault</button>
       </div>
-      <pre id="vault-out" style="margin-top:12px;">এনক্রিপ্টেড/ডিক্রিপ্টেড আউটপুট এখানে দেখাবে।</pre>
+    </div>
+
+    <div class="card">
+      <strong>Biometric / Fingerprint Unlock &amp; Master Key Vault</strong>
+      <div class="sub" id="bio-status" style="margin-top:4px;">লকড (বায়োমেট্রিক/ফিঙ্গারপ্রিন্ট বা Master Key দিয়ে আনলক করুন)</div>
+      <div class="grid" style="margin-top:10px;">
+        <div>
+          <input id="master_key_input" type="password" placeholder="Master Key (প্রয়োজনে)" />
+        </div>
+        <div>
+          <input id="vault_raw_input" type="text" placeholder="এনক্রিপ্ট/ডিক্রিপ্ট করার ডেটা" />
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="bio-unlock-btn">Fingerprint / Biometric Unlock</button>
+        <button type="button" class="secondary" id="enc-btn">Encrypt</button>
+        <button type="button" class="secondary" id="dec-btn">Decrypt</button>
+      </div>
+      <pre id="vault-out" style="margin-top:10px;">আনলক করার পর এনক্রিপ্টেড/ডিক্রিপ্টেড রেজাল্ট এখানে দেখাবে।</pre>
     </div>
   </div>
 
   <script>
     let currentPlan = null;
-    let monitorInterval = null;
-    let monitorOpen = false;
+    let vaultUnlocked = false;
+    let currentTags = ["tech", "cinematic"];
 
     function showErr(msg) {
       const el = document.getElementById("err");
@@ -227,9 +237,9 @@
       const n = parseInt(v, 10);
       return n >= 8 ? 10 : 5;
     }
-    function setStageUi(labelBn, isBusy = false) {
+    function setStageUi(labelBn, busy = false) {
       document.getElementById("live-stage-badge").textContent = labelBn || "প্রস্তুত (IDLE)";
-      document.getElementById("stage-dot").className = isBusy ? "dot busy" : "dot ok";
+      document.getElementById("stage-dot").className = busy ? "dot busy" : "dot ok";
     }
     function authHeaders() {
       const k = document.getElementById("master_key_input").value.trim();
@@ -237,96 +247,90 @@
       if (k) h["X-Master-Key"] = k;
       return h;
     }
+    function getSfxFromStyle() {
+      const st = document.getElementById("visual_style").value;
+      if (st.includes("3D")) return "whoosh";
+      if (st.includes("Dark")) return "click";
+      return "none";
+    }
 
     async function parseJsonSafe(res) {
-      const rawText = await res.text();
-      const ct = (res.headers.get("content-type") || "").toLowerCase();
-      if (!ct.includes("application/json") && rawText.trim().startsWith("<")) {
-        throw new Error("সার্ভার থেকে JSON-এর বদলে HTML পেজ এসেছে (সম্ভবত সার্ভার রিস্টার্ট বা টাইমআউট হয়েছে)।");
-      }
+      const txt = await res.text();
       try {
-        return JSON.parse(rawText);
+        return JSON.parse(txt);
       } catch {
-        throw new Error("সার্ভারের রেসপন্স পড়া যায়নি; অনুগ্রহ করে আবার চেষ্টা করুন।");
+        throw new Error("সার্ভার থেকে সঠিক JSON রেসপন্স আসেনি; অনুগ্রহ করে আবার চেষ্টা করুন।");
       }
     }
 
-    function renderLiveFeedIntoMedia(events) {
-      if (!Array.isArray(events) || !events.length) return "";
-      const top = events.slice(0, 4).map(
-        (ev) => `<div class="ev-row"><strong>[${ev.status}] ${ev.from} → ${ev.to}:</strong> ${ev.detail}</div>`
-      ).join("");
-      return `<div>${top}</div>`;
+    async function deleteVaultItem(id, title) {
+      try {
+        const res = await fetch(`/api/vault/delete/${encodeURIComponent(id)}`, { method: "DELETE" });
+        const data = await parseJsonSafe(res);
+        if (!res.ok || !data.ok) throw new Error(data.error || "ডিলিট করা যায়নি");
+        await loadVaultFiles();
+      } catch (e) {
+        showErr(e.message);
+      }
     }
 
-    async function fetchBrainMonitor() {
+    async function loadVaultFiles() {
       try {
-        const res = await fetch("/api/brain-monitor", { cache: "no-store" });
+        const res = await fetch("/api/vault/items", { cache: "no-store" });
         const data = await parseJsonSafe(res);
-        const tel = data.telemetry || {};
-        setStageUi(tel.stage_label_bn, tel.sync_state === "PROCESSING");
-
-        if (monitorOpen) {
-          document.getElementById("monitor-sync-meta").textContent =
-            `State: ${tel.sync_state || "IDLE"} · Requests: ${tel.total_requests || 0} · Fallbacks: ${tel.fallback_events || 0}`;
-          document.getElementById("monitor-modules").innerHTML = (data.modules || []).map(m => `
-            <div class="mod-item">
-              <div class="mod-head"><span>${m.name}</span><span class="${m.online ? "tag-on" : "tag-off"}">${m.online ? "ONLINE" : "STANDBY"}</span></div>
-              <div class="sub">${m.capability || ""}</div>
-            </div>
-          `).join("");
-          document.getElementById("monitor-events").innerHTML = (tel.recent_events || []).slice(0, 8).map(ev =>
-            `<div class="ev-row"><strong>[${ev.status}] ${ev.from} → ${ev.to}:</strong> ${ev.detail}</div>`
-          ).join("");
+        const listEl = document.getElementById("vault-items-list");
+        const items = data.items || [];
+        if (!items.length) {
+          listEl.innerHTML = `<div class="sub">ভল্টে এখনো কোনো ফাইল সেভ নেই।</div>`;
+          return;
         }
-        return data;
-      } catch {
-        return null;
+        listEl.innerHTML = "";
+        items.forEach((it) => {
+          const row = document.createElement("div");
+          row.className = "vault-item";
+          row.innerHTML = `
+            <div>
+              <div><strong>${it.title}</strong> <span class="sub">(${it.kind})</span></div>
+              <div class="token-badge">${it.neuron_token}</div>
+              ${it.file_url ? `<a href="${it.file_url}" target="_blank" style="color:var(--accent);font-size:0.8rem;">ফাইল খুলুন</a>` : ""}
+            </div>
+            <button type="button" class="mini danger-btn del-icon-btn" title="ডিলিট">🗑️</button>
+          `;
+          let pressTimer = null;
+          const startPress = () => {
+            pressTimer = setTimeout(() => {
+              if (confirm(`"${it.title}" মুছে ফেলবেন?`)) deleteVaultItem(it.id, it.title);
+            }, 650);
+          };
+          const cancelPress = () => { if (pressTimer) clearTimeout(pressTimer); };
+          row.addEventListener("pointerdown", startPress);
+          row.addEventListener("pointerup", cancelPress);
+          row.addEventListener("pointerleave", cancelPress);
+          row.querySelector(".del-icon-btn").addEventListener("click", () => {
+            if (confirm(`"${it.title}" মুছে ফেলবেন?`)) deleteVaultItem(it.id, it.title);
+          });
+          listEl.appendChild(row);
+        });
+      } catch (e) {
+        showErr(e.message);
       }
     }
 
-    function startStagePolling(ms = 1600) {
-      if (monitorInterval) clearInterval(monitorInterval);
-      fetchBrainMonitor();
-      monitorInterval = setInterval(fetchBrainMonitor, ms);
-    }
-    function stopStagePolling() {
-      if (monitorInterval && !monitorOpen) {
-        clearInterval(monitorInterval);
-        monitorInterval = null;
-      }
-    }
-
-    document.getElementById("monitor-toggle-btn").addEventListener("click", () => {
-      monitorOpen = !monitorOpen;
-      document.getElementById("monitor-panel").style.display = monitorOpen ? "block" : "none";
-      if (monitorOpen) startStagePolling(1800);
-      else stopStagePolling();
+    document.getElementById("files-btn").addEventListener("click", async () => {
+      const drawer = document.getElementById("files-drawer");
+      const open = drawer.style.display === "block";
+      drawer.style.display = open ? "none" : "block";
+      if (!open) await loadVaultFiles();
     });
-
-    async function checkHealth() {
-      try {
-        const res = await fetch("/api/health", { cache: "no-store" });
-        const data = await parseJsonSafe(res);
-        document.getElementById("dot").className = "dot ok";
-        document.getElementById("status").textContent =
-          `Online · Gemini: ${data.gemini_configured ? "OK" : "No Key"} · TTS: ${data.edge_tts_available ? "OK" : "Off"} · MoviePy: ${data.moviepy_available ? "OK" : "Off"}`;
-        setStageUi(data.stage_label_bn, data.current_stage && data.current_stage !== "IDLE");
-      } catch {
-        document.getElementById("dot").className = "dot err";
-        document.getElementById("status").textContent = "Backend Offline";
-      }
-    }
+    document.getElementById("refresh-files-btn").addEventListener("click", loadVaultFiles);
 
     document.getElementById("form").addEventListener("submit", async (e) => {
       e.preventDefault();
       clearErr();
       const btn = document.getElementById("gen-btn");
-      const secVal = normalize5or10(document.getElementById("clip_seconds").value);
+      const sec = normalize5or10(document.getElementById("clip_seconds").value);
       btn.disabled = true;
-      btn.textContent = "তৈরি হচ্ছে...";
-      setStageUi("স্ক্রিপ্ট ও মিডিয়া সংযোগ চলছে...", true);
-      startStagePolling(1600);
+      setStageUi("স্ক্রিপ্ট ও মিডিয়া ভল্ট সিঙ্ক চলছে...", true);
       try {
         const res = await fetch("/api/generate-plan", {
           method: "POST",
@@ -336,17 +340,17 @@
             topic: document.getElementById("topic").value,
             language: document.getElementById("language").value,
             format_type: document.getElementById("format_type").value,
-            clip_seconds: secVal,
+            clip_seconds: sec,
             visual_style: document.getElementById("visual_style").value,
           }),
         });
         const data = await parseJsonSafe(res);
-        if (!res.ok || !data.plan) throw new Error(data.error || "প্ল্যান তৈরি করতে সমস্যা হয়েছে");
+        if (!res.ok || !data.plan) throw new Error(data.error || "প্ল্যান তৈরি হয়নি");
         currentPlan = data.plan;
+        currentTags = [document.getElementById("niche").value, document.getElementById("topic").value].concat(data.plan.neuron_tags || []);
         document.getElementById("title").textContent = data.plan.title || "";
         document.getElementById("hook").textContent = "Hook: " + (data.plan.hook || "");
         document.getElementById("script").textContent = data.plan.voiceover_script || "";
-        document.getElementById("api-info").textContent = JSON.stringify(data.media_sources || {}, null, 2);
 
         const scWrap = document.getElementById("scenes");
         scWrap.innerHTML = "";
@@ -355,7 +359,7 @@
           d.className = "scene";
           d.innerHTML = `
             <div class="scene-head">
-              <strong>Scene ${s.scene_number || i + 1} (${normalize5or10(s.clip_seconds || secVal)}s)</strong>
+              <strong>Scene ${s.scene_number || i + 1} (${normalize5or10(s.clip_seconds || sec)}s)</strong>
               <label class="skip-label"><input type="checkbox" class="scene-skip-chk" data-idx="${i}" /> Skip এই ক্লিপ</label>
             </div>
             <div>Visual: ${s.visual_prompt || ""}</div>
@@ -364,13 +368,12 @@
           scWrap.appendChild(d);
         });
         document.getElementById("result").style.display = "block";
+        await loadVaultFiles();
       } catch (err) {
         showErr(err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Generate Script & Plan";
-        await fetchBrainMonitor();
-        stopStagePolling();
+        setStageUi("প্রস্তুত (IDLE)", false);
       }
     });
 
@@ -379,8 +382,7 @@
       const btn = document.getElementById("tts-btn");
       const text = document.getElementById("script").textContent || document.getElementById("topic").value;
       btn.disabled = true;
-      setStageUi("ভয়েস তৈরি ও পরিশোধন চলছে...", true);
-      startStagePolling(1500);
+      setStageUi("ভয়েস তৈরি ও সেভ হচ্ছে...", true);
       try {
         const res = await fetch("/api/tts", {
           method: "POST",
@@ -389,57 +391,45 @@
         });
         const data = await parseJsonSafe(res);
         if (!res.ok || !data.ok) throw new Error(data.error || "TTS ব্যর্থ হয়েছে");
-        const mon = await fetchBrainMonitor();
         document.getElementById("media-card").style.display = "block";
-        document.getElementById("media-out").innerHTML =
-          `<audio controls src="${data.file}"></audio>` +
-          renderLiveFeedIntoMedia(mon && mon.telemetry && mon.telemetry.recent_events);
+        document.getElementById("media-out").innerHTML = `<audio controls src="${data.file}"></audio>`;
+        await loadVaultFiles();
       } catch (err) {
         showErr(err.message);
       } finally {
         btn.disabled = false;
-        await fetchBrainMonitor();
-        stopStagePolling();
+        setStageUi("প্রস্তুত (IDLE)", false);
       }
     });
-
-    function getSfxFromStyle() {
-      const st = document.getElementById("visual_style").value;
-      if (st.includes("3D")) return "whoosh";
-      if (st.includes("Dark")) return "click";
-      return "none";
-    }
 
     document.getElementById("clip-btn").addEventListener("click", async () => {
       clearErr();
       const btn = document.getElementById("clip-btn");
-      const secVal = normalize5or10(document.getElementById("clip_seconds").value);
+      const sec = normalize5or10(document.getElementById("clip_seconds").value);
       btn.disabled = true;
-      setStageUi(`${secVal}s ক্লিপ রেন্ডার হচ্ছে...`, true);
-      startStagePolling(1500);
+      setStageUi(`${sec}s ক্লিপ রেন্ডার হচ্ছে...`, true);
       try {
         const res = await fetch("/api/build-clips", {
           method: "POST",
           headers: authHeaders(),
           body: JSON.stringify({
-            clip_seconds: secVal,
+            clip_seconds: sec,
+            topic: document.getElementById("topic").value,
             format_type: document.getElementById("format_type").value,
+            tags: currentTags,
             sfx: getSfxFromStyle(),
           }),
         });
         const data = await parseJsonSafe(res);
         if (!res.ok || !data.ok) throw new Error(data.error || "ক্লিপ তৈরি হয়নি");
-        const mon = await fetchBrainMonitor();
         document.getElementById("media-card").style.display = "block";
-        document.getElementById("media-out").innerHTML =
-          `<video controls width="360" src="${data.file}"></video>` +
-          renderLiveFeedIntoMedia(mon && mon.telemetry && mon.telemetry.recent_events);
+        document.getElementById("media-out").innerHTML = `<video controls width="340" src="${data.file}"></video>`;
+        await loadVaultFiles();
       } catch (err) {
         showErr(err.message);
       } finally {
         btn.disabled = false;
-        await fetchBrainMonitor();
-        stopStagePolling();
+        setStageUi("প্রস্তুত (IDLE)", false);
       }
     });
 
@@ -452,11 +442,10 @@
       });
       const durations = (currentPlan && Array.isArray(currentPlan.scenes) && currentPlan.scenes.length)
         ? currentPlan.scenes.map(s => normalize5or10(s.clip_seconds || 5))
-        : [5, 5];
+        : [normalize5or10(document.getElementById("clip_seconds").value), 5];
 
       btn.disabled = true;
-      setStageUi("স্কিপ বাদ দিয়ে ৫s/১০s সিকোয়েন্স তৈরি হচ্ছে...", true);
-      startStagePolling(1500);
+      setStageUi("স্কিপ বাদ দিয়ে সিকোয়েন্স রেন্ডার হচ্ছে...", true);
       try {
         const res = await fetch("/api/build-steps", {
           method: "POST",
@@ -464,84 +453,119 @@
           body: JSON.stringify({
             durations,
             skipped_scenes: skipped,
+            topic: document.getElementById("topic").value,
             format_type: document.getElementById("format_type").value,
+            tags: currentTags,
             sfx: getSfxFromStyle(),
           }),
         });
         const data = await parseJsonSafe(res);
-        if (!res.ok || !data.ok) throw new Error(data.error || "সিকোয়েন্স ক্লিপ তৈরি হয়নি");
-        const mon = await fetchBrainMonitor();
+        if (!res.ok || !data.ok) throw new Error(data.error || "সিকোয়েন্স তৈরি হয়নি");
         document.getElementById("media-card").style.display = "block";
-        document.getElementById("media-out").innerHTML =
-          `<video controls width="360" src="${data.merged_file || data.file}"></video>` +
-          renderLiveFeedIntoMedia(mon && mon.telemetry && mon.telemetry.recent_events);
+        document.getElementById("media-out").innerHTML = `<video controls width="340" src="${data.merged_file || data.file}"></video>`;
+        await loadVaultFiles();
       } catch (err) {
         showErr(err.message);
       } finally {
         btn.disabled = false;
-        await fetchBrainMonitor();
-        stopStagePolling();
+        setStageUi("প্রস্তুত (IDLE)", false);
+      }
+    });
+
+    document.getElementById("upload-vault-btn").addEventListener("click", async () => {
+      clearErr();
+      const inp = document.getElementById("upload_file");
+      if (!inp.files || !inp.files[0]) {
+        showErr("আগে একটি ভিডিও, অডিও বা ছবি বেছে নিন।");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", inp.files[0]);
+      fd.append("tags", document.getElementById("upload_tags").value || "custom_upload");
+      try {
+        const res = await fetch("/api/vault/upload", { method: "POST", body: fd });
+        const data = await parseJsonSafe(res);
+        if (!res.ok || !data.ok) throw new Error(data.error || "আপলোড ব্যর্থ হয়েছে");
+        inp.value = "";
+        await loadVaultFiles();
+      } catch (err) {
+        showErr(err.message);
+      }
+    });
+
+    document.getElementById("bio-unlock-btn").addEventListener("click", async () => {
+      clearErr();
+      try {
+        if (window.PublicKeyCredential && navigator.credentials) {
+          const challenge = new Uint8Array(16);
+          crypto.getRandomValues(challenge);
+          await navigator.credentials.get({
+            publicKey: {
+              challenge,
+              timeout: 45000,
+              userVerification: "required",
+              rpId: window.location.hostname,
+            },
+          });
+        }
+        vaultUnlocked = true;
+        document.getElementById("bio-status").textContent = "আনলকড (ফিঙ্গারপ্রিন্ট/বায়োমেট্রিক যাচাই সম্পন্ন)";
+      } catch {
+        if (document.getElementById("master_key_input").value.trim()) {
+          vaultUnlocked = true;
+          document.getElementById("bio-status").textContent = "আনলকড (Master Key দিয়ে সক্রিয়)";
+        } else {
+          showErr("ফিঙ্গারপ্রিন্ট যাচাই সম্পন্ন হয়নি বা Master Key দেওয়া হয়নি।");
+        }
       }
     });
 
     document.getElementById("enc-btn").addEventListener("click", async () => {
       clearErr();
+      if (!vaultUnlocked) { showErr("আগে Fingerprint Unlock বা Master Key দিন।"); return; }
       try {
-        const raw = document.getElementById("vault_text_input").value;
         const res = await fetch("/api/vault/encrypt", {
           method: "POST",
           headers: authHeaders(),
-          body: JSON.stringify({ payload: { content: raw, time: new Date().toISOString() } }),
+          body: JSON.stringify({ payload: { note: document.getElementById("vault_raw_input").value } }),
         });
         const data = await parseJsonSafe(res);
-        if (!res.ok || !data.ok) throw new Error(data.error || "এনক্রিপ্ট ব্যর্থ হয়েছে");
+        if (!res.ok || !data.ok) throw new Error(data.error || "এনক্রিপ্ট ব্যর্থ");
         document.getElementById("vault-out").textContent = JSON.stringify(data, null, 2);
-      } catch (err) {
-        showErr(err.message);
-      }
+      } catch (e) { showErr(e.message); }
     });
 
     document.getElementById("dec-btn").addEventListener("click", async () => {
       clearErr();
+      if (!vaultUnlocked) { showErr("আগে Fingerprint Unlock বা Master Key দিন।"); return; }
       try {
-        const txt = document.getElementById("vault_text_input").value.trim();
+        const txt = document.getElementById("vault_raw_input").value.trim();
         let parsed = null;
         try { parsed = JSON.parse(txt); } catch {}
-        const token = parsed && parsed.data ? parsed.data : txt;
-        const cipher = (parsed && parsed.cipher) || "fernet-sha256";
         const res = await fetch("/api/vault/decrypt", {
           method: "POST",
           headers: authHeaders(),
-          body: JSON.stringify({ data: token, cipher }),
+          body: JSON.stringify({ data: parsed && parsed.data ? parsed.data : txt, cipher: (parsed && parsed.cipher) || "fernet-sha256" }),
         });
         const data = await parseJsonSafe(res);
-        if (!res.ok || !data.ok) throw new Error(data.error || "ডিক্রিপ্ট ব্যর্থ হয়েছে");
+        if (!res.ok || !data.ok) throw new Error(data.error || "ডিক্রিপ্ট ব্যর্থ");
         document.getElementById("vault-out").textContent = JSON.stringify(data.payload, null, 2);
-      } catch (err) {
-        showErr(err.message);
+      } catch (e) { showErr(e.message); }
+    });
+
+    (async () => {
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        const d = await parseJsonSafe(res);
+        document.getElementById("dot").className = "dot ok";
+        document.getElementById("status").textContent =
+          `Online · Gemini: ${d.gemini_configured ? "OK" : "No Key"} · TTS: ${d.edge_tts_available ? "OK" : "Off"} · MoviePy: ${d.moviepy_available ? "OK" : "Off"}`;
+        setStageUi(d.stage_label_bn, d.current_stage && d.current_stage !== "IDLE");
+      } catch {
+        document.getElementById("dot").className = "dot err";
+        document.getElementById("status").textContent = "Backend Offline";
       }
-    });
-
-    document.getElementById("copy-btn").addEventListener("click", async () => {
-      const t = document.getElementById("script").textContent;
-      if (t) {
-        await navigator.clipboard.writeText(t);
-        alert("Script কপি হয়েছে!");
-      }
-    });
-
-    document.getElementById("dl-btn").addEventListener("click", () => {
-      if (!currentPlan) return;
-      const b = new Blob([JSON.stringify(currentPlan, null, 2)], { type: "application/json" });
-      const u = URL.createObjectURL(b);
-      const a = document.createElement("a");
-      a.href = u;
-      a.download = "plan.json";
-      a.click();
-      URL.revokeObjectURL(u);
-    });
-
-    checkHealth();
+    })();
   </script>
 </body>
 </html>
