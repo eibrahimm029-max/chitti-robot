@@ -90,7 +90,7 @@
     <header>
       <div>
         <h1>AI Video Production Studio</h1>
-        <div class="sub">Bangla &amp; English · 5s/10s Clips · Neuron Vault · Firebase Sync</div>
+        <div class="sub">Bangla &amp; English · 5s/10s Clips · Neuron Vault · Voice &amp; SFX Sync</div>
       </div>
       <div class="header-right">
         <div class="pill"><span class="dot" id="stage-dot"></span><span id="live-stage-badge">প্রস্তুত (IDLE)</span></div>
@@ -330,7 +330,7 @@
       const btn = document.getElementById("gen-btn");
       const sec = normalize5or10(document.getElementById("clip_seconds").value);
       btn.disabled = true;
-      setStageUi("স্ক্রিপ্ট ও মিডিয়া ভল্ট সিঙ্ক চলছে...", true);
+      setStageUi("স্ক্রিপ্ট ও মিডিয়া ডাউনলোড সিঙ্ক হচ্ছে...", true);
       try {
         const res = await fetch("/api/generate-plan", {
           method: "POST",
@@ -406,8 +406,9 @@
       clearErr();
       const btn = document.getElementById("clip-btn");
       const sec = normalize5or10(document.getElementById("clip_seconds").value);
+      const scriptText = document.getElementById("script").textContent || document.getElementById("topic").value;
       btn.disabled = true;
-      setStageUi(`${sec}s ক্লিপ রেন্ডার হচ্ছে...`, true);
+      setStageUi(`${sec}s ক্লিপ ও ভয়েস রেন্ডার হচ্ছে...`, true);
       try {
         const res = await fetch("/api/build-clips", {
           method: "POST",
@@ -415,6 +416,8 @@
           body: JSON.stringify({
             clip_seconds: sec,
             topic: document.getElementById("topic").value,
+            language: document.getElementById("language").value,
+            script_text: scriptText,
             format_type: document.getElementById("format_type").value,
             tags: currentTags,
             sfx: getSfxFromStyle(),
@@ -444,6 +447,11 @@
         ? currentPlan.scenes.map(s => normalize5or10(s.clip_seconds || 5))
         : [normalize5or10(document.getElementById("clip_seconds").value), 5];
 
+      const sceneSfxList = (currentPlan && Array.isArray(currentPlan.scenes))
+        ? currentPlan.scenes.map(s => s.sfx || getSfxFromStyle())
+        : [];
+      const scriptText = document.getElementById("script").textContent || document.getElementById("topic").value;
+
       btn.disabled = true;
       setStageUi("স্কিপ বাদ দিয়ে সিকোয়েন্স রেন্ডার হচ্ছে...", true);
       try {
@@ -454,118 +462,6 @@
             durations,
             skipped_scenes: skipped,
             topic: document.getElementById("topic").value,
-            format_type: document.getElementById("format_type").value,
-            tags: currentTags,
-            sfx: getSfxFromStyle(),
-          }),
-        });
-        const data = await parseJsonSafe(res);
-        if (!res.ok || !data.ok) throw new Error(data.error || "সিকোয়েন্স তৈরি হয়নি");
-        document.getElementById("media-card").style.display = "block";
-        document.getElementById("media-out").innerHTML = `<video controls width="340" src="${data.merged_file || data.file}"></video>`;
-        await loadVaultFiles();
-      } catch (err) {
-        showErr(err.message);
-      } finally {
-        btn.disabled = false;
-        setStageUi("প্রস্তুত (IDLE)", false);
-      }
-    });
-
-    document.getElementById("upload-vault-btn").addEventListener("click", async () => {
-      clearErr();
-      const inp = document.getElementById("upload_file");
-      if (!inp.files || !inp.files[0]) {
-        showErr("আগে একটি ভিডিও, অডিও বা ছবি বেছে নিন।");
-        return;
-      }
-      const fd = new FormData();
-      fd.append("file", inp.files[0]);
-      fd.append("tags", document.getElementById("upload_tags").value || "custom_upload");
-      try {
-        const res = await fetch("/api/vault/upload", { method: "POST", body: fd });
-        const data = await parseJsonSafe(res);
-        if (!res.ok || !data.ok) throw new Error(data.error || "আপলোড ব্যর্থ হয়েছে");
-        inp.value = "";
-        await loadVaultFiles();
-      } catch (err) {
-        showErr(err.message);
-      }
-    });
-
-    document.getElementById("bio-unlock-btn").addEventListener("click", async () => {
-      clearErr();
-      try {
-        if (window.PublicKeyCredential && navigator.credentials) {
-          const challenge = new Uint8Array(16);
-          crypto.getRandomValues(challenge);
-          await navigator.credentials.get({
-            publicKey: {
-              challenge,
-              timeout: 45000,
-              userVerification: "required",
-              rpId: window.location.hostname,
-            },
-          });
-        }
-        vaultUnlocked = true;
-        document.getElementById("bio-status").textContent = "আনলকড (ফিঙ্গারপ্রিন্ট/বায়োমেট্রিক যাচাই সম্পন্ন)";
-      } catch {
-        if (document.getElementById("master_key_input").value.trim()) {
-          vaultUnlocked = true;
-          document.getElementById("bio-status").textContent = "আনলকড (Master Key দিয়ে সক্রিয়)";
-        } else {
-          showErr("ফিঙ্গারপ্রিন্ট যাচাই সম্পন্ন হয়নি বা Master Key দেওয়া হয়নি।");
-        }
-      }
-    });
-
-    document.getElementById("enc-btn").addEventListener("click", async () => {
-      clearErr();
-      if (!vaultUnlocked) { showErr("আগে Fingerprint Unlock বা Master Key দিন।"); return; }
-      try {
-        const res = await fetch("/api/vault/encrypt", {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({ payload: { note: document.getElementById("vault_raw_input").value } }),
-        });
-        const data = await parseJsonSafe(res);
-        if (!res.ok || !data.ok) throw new Error(data.error || "এনক্রিপ্ট ব্যর্থ");
-        document.getElementById("vault-out").textContent = JSON.stringify(data, null, 2);
-      } catch (e) { showErr(e.message); }
-    });
-
-    document.getElementById("dec-btn").addEventListener("click", async () => {
-      clearErr();
-      if (!vaultUnlocked) { showErr("আগে Fingerprint Unlock বা Master Key দিন।"); return; }
-      try {
-        const txt = document.getElementById("vault_raw_input").value.trim();
-        let parsed = null;
-        try { parsed = JSON.parse(txt); } catch {}
-        const res = await fetch("/api/vault/decrypt", {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({ data: parsed && parsed.data ? parsed.data : txt, cipher: (parsed && parsed.cipher) || "fernet-sha256" }),
-        });
-        const data = await parseJsonSafe(res);
-        if (!res.ok || !data.ok) throw new Error(data.error || "ডিক্রিপ্ট ব্যর্থ");
-        document.getElementById("vault-out").textContent = JSON.stringify(data.payload, null, 2);
-      } catch (e) { showErr(e.message); }
-    });
-
-    (async () => {
-      try {
-        const res = await fetch("/api/health", { cache: "no-store" });
-        const d = await parseJsonSafe(res);
-        document.getElementById("dot").className = "dot ok";
-        document.getElementById("status").textContent =
-          `Online · Gemini: ${d.gemini_configured ? "OK" : "No Key"} · TTS: ${d.edge_tts_available ? "OK" : "Off"} · MoviePy: ${d.moviepy_available ? "OK" : "Off"}`;
-        setStageUi(d.stage_label_bn, d.current_stage && d.current_stage !== "IDLE");
-      } catch {
-        document.getElementById("dot").className = "dot err";
-        document.getElementById("status").textContent = "Backend Offline";
-      }
-    })();
-  </script>
-</body>
-</html>
+            language: document.getElementById("language").value,
+            script_text: scriptText,
+            format_type: document.getElementBy
