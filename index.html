@@ -1,0 +1,596 @@
+<title>নাগরিক সহায়ক</title>
+<meta name="claude:search" content="Bilingual Bangla and English citizen helper site with age, land area and EMI calculators, local emergency numbers, doctors and bus schedules, government service checklists, an AI chat assistant with voice input and read-aloud, and an admin draft and publish form. Mobile friendly, colourful icon grid.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky header, big search, three icon-tile sections on a fixed grid, bottom sheets for each tool, floating AI button. */
+:root{
+  --bg:#f5f7fb;--surface:#ffffff;--fg:#14213d;--muted:#5b6784;--line:#dfe5f1;
+  --blue:#2563eb;--blue-t:#e3ecff;--green:#16a34a;--green-t:#dcf5e5;
+  --purple:#7c3aed;--purple-t:#ece4ff;--orange:#ea580c;--orange-t:#ffe9db;
+  --warn:#b45309;--warn-t:#fff4d6;--bad:#b91c1c;--shadow:0 6px 24px rgba(20,33,61,.10);
+  --f-bn:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;--f-en:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1424;--surface:#18203a;--fg:#eef2fb;--muted:#a3aecb;--line:#2a3558;
+  --blue:#6c9bff;--blue-t:#1d2f63;--green:#4cd47f;--green-t:#133a26;
+  --purple:#a98bff;--purple-t:#2e2160;--orange:#ff9a5c;--orange-t:#4a2612;
+  --warn:#f5c056;--warn-t:#3d3010;--bad:#ff7a7a;--shadow:0 6px 24px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1424;--surface:#18203a;--fg:#eef2fb;--muted:#a3aecb;--line:#2a3558;
+  --blue:#6c9bff;--blue-t:#1d2f63;--green:#4cd47f;--green-t:#133a26;
+  --purple:#a98bff;--purple-t:#2e2160;--orange:#ff9a5c;--orange-t:#4a2612;
+  --warn:#f5c056;--warn-t:#3d3010;--bad:#ff7a7a;--shadow:0 6px 24px rgba(0,0,0,.4);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-bn);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 96px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+.wrap{max-width:960px;margin:0 auto}
+.en{font-family:var(--f-en)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);
+  margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.top .wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;flex:1;min-width:150px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--purple));display:grid;place-items:center;flex:none}
+.brand b{display:block;font-size:17px;line-height:1.2}
+.brand small{display:block;font:500 11px/1.2 var(--f-en);color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--bg)}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.adminbtn{position:relative;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
+.badge{background:var(--orange);color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;font-size:12px;display:inline-grid;place-items:center}
+.pend{display:none;margin-top:8px;background:var(--warn-t);color:var(--warn);border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;width:100%;text-align:left;border:0}
+.pend.on{display:block}
+/* search */
+.hero{padding-block:18px 6px}
+.hero h1{font-size:22px;line-height:1.3;margin:0 0 4px;text-wrap:balance}
+.hero p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.search{display:flex;align-items:center;gap:10px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:6px 14px;box-shadow:var(--shadow)}
+.search:focus-within{border-color:var(--blue)}
+.search input{flex:1;min-width:0;border:0;background:none;font-size:17px;padding:10px 0;outline:0}
+#results{margin-top:12px;display:none}
+#results.on{display:block}
+.res{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;width:100%;text-align:left}
+.res .t{min-width:0}
+.res b{display:block}.res small{color:var(--muted);font-family:var(--f-en);font-size:12px}
+/* sections + tile grid */
+section.blk{margin-top:26px}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sh h2{margin:0;font-size:18px;line-height:1.2}.sh small{display:block;font:500 12px var(--f-en);color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 10px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;padding:6px 2px;border-radius:14px;text-align:center}
+.tile:active{transform:scale(.97)}
+.ib{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;flex:none}
+.ib svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.c-blue{background:var(--blue-t);color:var(--blue)}.c-green{background:var(--green-t);color:var(--green)}
+.c-purple{background:var(--purple-t);color:var(--purple)}.c-orange{background:var(--orange-t);color:var(--orange)}
+.lbl{display:flex;flex-direction:column;gap:1px;min-height:2.9em}
+.lbl .bn{font-weight:600;font-size:14px;line-height:1.3}
+.lbl .en{font-size:11px;color:var(--muted);line-height:1.3}
+.note{background:var(--warn-t);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0}
+.note.red{background:color-mix(in srgb,var(--bad) 14%,var(--surface));color:var(--bad)}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:40;background:rgba(10,16,32,.55);display:none;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:720px;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.ph{display:flex;align-items:center;gap:12px;margin-bottom:12px;position:sticky;top:-16px;background:var(--bg);padding-block:8px;z-index:2}
+.ph h3{margin:0;flex:1;font-size:18px;line-height:1.25}.ph h3 small{display:block;font:500 12px var(--f-en);color:var(--muted)}
+.x{border:1px solid var(--line);background:var(--surface);width:38px;height:38px;border-radius:12px;font-size:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+label small{font:400 11px var(--f-en);color:var(--muted)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:600;background:var(--blue);color:#fff}
+.btn.alt{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.btn.go{background:var(--green)}.btn.no{background:var(--bad)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.out{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.kpi{background:var(--blue-t);border-radius:12px;padding:10px 12px}
+.kpi span{display:block;font-size:12px;color:var(--muted)}.kpi b{font-size:18px;font-variant-numeric:tabular-nums;word-break:break-word}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.item{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.item .t{flex:1;min-width:0}.item b{display:block}.item small{color:var(--muted);font-family:var(--f-en);display:block}
+.item p{margin:4px 0 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-top:6px}
+.tag.new{background:var(--green-t);color:var(--green);border-color:transparent}
+.item a{color:var(--blue);font-weight:600;overflow-wrap:anywhere}
+ul.chk{margin:8px 0 0;padding:0;list-style:none}
+ul.chk li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+ul.chk input{width:20px;height:20px;flex:none;margin-top:2px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs .chip{flex:1}
+.tabs{flex-wrap:wrap}
+/* AI */
+#fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:35;border:0;border-radius:999px;
+  background:linear-gradient(135deg,var(--orange),#f59e0b);color:#fff;padding:12px 18px 12px 14px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);text-align:left}
+#fab svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fab b{display:block;font-size:14px;line-height:1.2}#fab small{display:block;font:500 11px var(--f-en);opacity:.95}
+#chat{display:flex;flex-direction:column;gap:10px;min-height:200px;max-height:48vh;overflow:auto;padding:4px 0}
+.m{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+.m.a{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+.m .listen{display:block;margin-top:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px;font-size:12px}
+.chatbar{display:flex;gap:8px;margin-top:10px}
+.chatbar input{flex:1}
+.mic{width:46px;border:0;border-radius:12px;background:var(--orange-t);color:var(--orange);font-size:18px}
+.mic.rec{background:var(--bad);color:#fff}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:50;display:none;font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand"><div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>
+    <div><b data-i="brand">নাগরিক সহায়ক</b><small>Citizen Helper</small></div></div>
+  <div class="seg" role="group" aria-label="Language"><button id="lb" aria-pressed="true">বাংলা</button><button id="le" aria-pressed="false" class="en">English</button></div>
+  <button class="adminbtn" id="adminBtn"><span data-i="admin">অ্যাডমিন ও পাবলিশ</span><span class="badge" id="pbadge" hidden>0</span></button>
+  <button class="pend" id="pendBar"></button>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="note" id="srv" hidden></div>
+    <h1 data-i="h1">আপনার দৈনন্দিন প্রয়োজনের সব তথ্য এক জায়গায়</h1>
+    <p data-i="sub">টুল, স্থানীয় তথ্য ও সরকারি গাইড সঙ্গে সঙ্গে খুঁজুন</p>
+    <div class="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" aria-label="Search"></div>
+    <div id="results"></div>
+  </div>
+
+  <section class="blk" id="s1"><div class="sh"><div class="ib c-blue" style="width:40px;height:40px;border-radius:13px" id="h1i"></div>
+    <div><h2 data-i="sec1">দৈনন্দিন ক্যালকুলেটর ও টুলস</h2><small class="en">Daily Calculators &amp; Tools</small></div></div>
+    <div class="grid" id="g1"></div></section>
+  <section class="blk" id="s2"><div class="sh"><div class="ib c-green" style="width:40px;height:40px;border-radius:13px" id="h2i"></div>
+    <div><h2 data-i="sec2">স্থানীয় তথ্য ডিরেক্টরি</h2><small class="en">Local Information Directory</small></div></div>
+    <div class="grid" id="g2"></div></section>
+  <section class="blk" id="s3"><div class="sh"><div class="ib c-purple" style="width:40px;height:40px;border-radius:13px" id="h3i"></div>
+    <div><h2 data-i="sec3">সরকারি সেবা ও আবেদন গাইড</h2><small class="en">Government Services Guide</small></div></div>
+    <div class="note red" data-i="govwarn"></div>
+    <div class="grid" id="g3"></div></section>
+</main>
+
+<button id="fab" aria-label="AI Assistant"><span id="fabi"></span><span><b data-i="aiName">AI সহায়ক</b><small>AI Assistant</small></span></button>
+<div id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<div id="toast" role="status"></div>
+<script>
+/* ===== CONFIG: ব্যাকএন্ড / Backend settings ===== */
+const CONFIG = {
+  AI_URL: "",            // e.g. "https://your-service.onrender.com/api/chat"  (POST {message, lang} -> {reply})
+  DRAFT_URL: "",         // e.g. "https://your-service.onrender.com/api/draft" (POST {item} -> {item})
+  PUBLISH_URL: "",       // e.g. "https://your-service.onrender.com/api/publish" (POST {item})
+  FIREBASE_URL: "",      // e.g. "https://PROJECT-default-rtdb.firebaseio.com/site.json" (optional sync)
+  TIMEOUT_MS: 20000,
+  BASE_URL: ""           // ← এখানে আপনার Render লিংক দিন, যেমন "https://xxxx.onrender.com" (শেষে / দেবেন না)
+};
+(function () { const B = CONFIG.BASE_URL.replace(/\/+$/, ""); if (!B) return;
+  CONFIG.AI_URL = CONFIG.AI_URL || B + "/api/chat"; CONFIG.DRAFT_URL = CONFIG.DRAFT_URL || B + "/api/draft"; CONFIG.PUBLISH_URL = CONFIG.PUBLISH_URL || B + "/api/publish"; })();
+let adminKey = ""; try { adminKey = sessionStorage.getItem("ak") || ""; } catch (e) {}
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let lang = "bn";
+try { lang = localStorage.getItem("lang") || "bn"; } catch (e) {}
+
+const I = { // icon paths (24x24 stroke icons)
+  cake:'<path d="M4 20h16M5 20v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M12 12V8M12 8a1.5 1.5 0 0 0 0-3c-1 1-1.5 2-0 3z"/>',
+  land:'<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/>',
+  coin:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9a2.5 2 0 0 0-2.5-1.5c-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2A2.5 2 0 0 1 9.5 15M12 6v2M12 16v2"/>',
+  siren:'<path d="M7 18v-6a5 5 0 0 1 10 0v6M5 18h14M12 3v2M4.5 6.5L6 8M19.5 6.5L18 8"/>',
+  doc:'<path d="M12 3v18M3 12h18"/><rect x="4" y="4" width="16" height="16" rx="4"/>',
+  bus:'<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21v-4M16 21v-4"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/>',
+  drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  id:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.6 1.8-2.2 3-2.2s2.4.6 3 2.2M14 10h4M14 13h3"/>',
+  pass:'<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>',
+  baby:'<circle cx="12" cy="9" r="5"/><path d="M10 9h.01M14 9h.01M10.5 11.5c.8.7 2.2.7 3 0M6 21c.6-3 3-4.5 6-4.5s5.4 1.5 6 4.5"/>',
+  car:'<path d="M5 16V11l2-5h10l2 5v5M3 16h18v2H3zM7 13h.01M17 13h.01"/>',
+  ai:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/>',
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  pin:'<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  fire:'<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
+  amb:'<rect x="2" y="7" width="13" height="10" rx="2"/><path d="M15 10h4l3 3v4h-7M8.5 9.5v5M6 12h5"/><circle cx="7" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/>'
+};
+const ico = (n, c, size) => `<span class="ib c-${c}"${size ? ` style="width:${size}px;height:${size}px"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg></span>`;
+
+const T = {
+  bn: {
+    brand:"নাগরিক সহায়ক", admin:"অ্যাডমিন ও পাবলিশ", h1:"আপনার দৈনন্দিন প্রয়োজনের সব তথ্য এক জায়গায়",
+    sub:"টুল, স্থানীয় তথ্য ও সরকারি গাইড সঙ্গে সঙ্গে খুঁজুন", ph:"যেমন: বয়স, থানা, পাসপোর্ট, বাস…",
+    sec1:"দৈনন্দিন ক্যালকুলেটর ও টুলস", sec2:"স্থানীয় তথ্য ডিরেক্টরি", sec3:"সরকারি সেবা ও আবেদন গাইড",
+    aiName:"AI সহায়ক", govwarn:"সতর্কতা: আবেদন বা ফি জমার আগে ঠিকানাটি অবশ্যই .gov.bd দিয়ে শেষ হয়েছে কিনা দেখুন। দালাল বা ভুয়া সাইটে কখনও NID, পাসপোর্ট নম্বর বা পেমেন্ট তথ্য দেবেন না।",
+    none:"কিছু পাওয়া যায়নি", sample:"নমুনা তথ্য: প্রকাশের আগে নম্বর ও সময় যাচাই করুন।", all:"সব", call:"কল", open:"খুলুন",
+    age_dob:"জন্ম তারিখ", age_on:"হিসাবের তারিখ", calc:"হিসাব করুন", years:"বছর", months:"মাস", days:"দিন", totdays:"মোট দিন", nextbd:"পরবর্তী জন্মদিন", daysleft:"দিন বাকি",
+    l_val:"পরিমাণ", l_unit:"একক", sqft:"বর্গফুট", dec:"শতাংশ", katha:"কাঠা", bigha:"বিঘা", landnote:"ধরা হয়েছে: ১ শতাংশ = ৪৩৫.৬ বর্গফুট, ১ কাঠা = ৭২০ বর্গফুট, ১ বিঘা = ২০ কাঠা। অঞ্চলভেদে মান ভিন্ন হতে পারে, দলিলের মাপ দেখুন।",
+    emi:"EMI / ঋণ", sav:"সঞ্চয় / DPS", p:"ঋণের পরিমাণ (৳)", r:"বার্ষিক সুদ (%)", n:"মেয়াদ (মাস)", dep:"মাসিক জমা (৳)",
+    emiM:"মাসিক কিস্তি", totI:"মোট সুদ", totP:"মোট পরিশোধ", mat:"মেয়াদান্তে প্রাপ্য", dpd:"মোট জমা", prof:"মোট মুনাফা", savnote:"মাসিক চক্রবৃদ্ধি ধরে আনুমানিক হিসাব; ব্যাংকের নিয়মে ভিন্ন হতে পারে।",
+    plan:"করণীয় চেকলিস্ট", official:"অফিশিয়াল লিংক", verify:"লিংক খোলার আগে .gov.bd যাচাই করুন।",
+    pend:"টি নতুন আইটেম অপেক্ষমাণ", pendNone:"কোনো ড্রাফট নেই",
+    a_title:"অ্যাডমিন ও পাবলিশ", a_new:"নতুন আইটেম", a_cat:"বিভাগ", a_bn:"বাংলা শিরোনাম", a_en:"ইংরেজি শিরোনাম", a_d:"বিবরণ", a_ph:"ফোন নম্বর", a_lk:"লিংক (https://…)",
+    a_ai:"AI দিয়ে ড্রাফট সাজান", a_save:"ড্রাফটে জমা দিন", a_drafts:"ড্রাফট / Pending", a_live:"প্রকাশিত আইটেম", pub:"Publish Now (প্রকাশ করুন)", del:"মুছুন", unp:"প্রত্যাহার",
+    saved:"ড্রাফটে জমা হয়েছে", published:"প্রকাশিত হয়েছে", needT:"অন্তত একটি শিরোনাম দিন", aiOff:"ব্যাকএন্ড বন্ধ, লোকাল ফরম্যাটার ব্যবহার হয়েছে", nodr:"কোনো ড্রাফট নেই",
+    badLink:"লিংক https:// দিয়ে শুরু হতে হবে", warnLink:"সতর্কতা: সরকারি আইটেমের লিংক .gov.bd নয়",
+    secNote:"এই অ্যাডমিন প্যানেল শুধু আপনার ব্রাউজারে সংরক্ষিত। সবার জন্য লাইভ করতে ব্যাকএন্ডে লগইনসহ যুক্ত করুন।",
+    chatHi:"আসসালামু আলাইকুম! আমি আপনাকে ক্যালকুলেটর, জরুরি নম্বর বা সরকারি সেবা নিয়ে সাহায্য করতে পারি।", send:"পাঠান", typeph:"এখানে লিখুন…", listen:"🔊 শুনুন", offline:"(ডেমো উত্তর: ব্যাকএন্ড সংযুক্ত নেই)",
+    micNo:"এই ব্রাউজারে ভয়েস ইনপুট নেই", ttsNo:"এই ব্রাউজারে শোনার সুবিধা নেই", rec:"শুনছি…", close:"বন্ধ"
+  },
+  en: {
+    brand:"Citizen Helper", admin:"Admin & Drafts", h1:"Everything you need day to day, in one place",
+    sub:"Search tools, local info and government guides instantly", ph:"e.g. age, police, passport, bus…",
+    sec1:"Daily Calculators & Tools", sec2:"Local Information Directory", sec3:"Government Services Guide",
+    aiName:"AI Assistant", govwarn:"Warning: before applying or paying any fee, check the address ends in .gov.bd. Never give your NID, passport number or payment details to brokers or look-alike sites.",
+    none:"Nothing found", sample:"Sample data: verify numbers and times before relying on them.", all:"All", call:"Call", open:"Open",
+    age_dob:"Date of birth", age_on:"As of date", calc:"Calculate", years:"years", months:"months", days:"days", totdays:"Total days", nextbd:"Next birthday", daysleft:"days left",
+    l_val:"Amount", l_unit:"Unit", sqft:"Sq ft", dec:"Decimal (শতাংশ)", katha:"Katha (কাঠা)", bigha:"Bigha (বিঘা)", landnote:"Assumed: 1 decimal = 435.6 sq ft, 1 katha = 720 sq ft, 1 bigha = 20 katha. Values vary by region; check your deed.",
+    emi:"EMI / Loan", sav:"Savings / DPS", p:"Loan amount (৳)", r:"Annual interest (%)", n:"Term (months)", dep:"Monthly deposit (৳)",
+    emiM:"Monthly EMI", totI:"Total interest", totP:"Total payable", mat:"Maturity value", dpd:"Total deposited", prof:"Total profit", savnote:"Estimate with monthly compounding; your bank's rules may differ.",
+    plan:"Checklist", official:"Official links", verify:"Check for .gov.bd before opening.",
+    pend:" new item(s) pending", pendNone:"No drafts",
+    a_title:"Admin & Drafts", a_new:"New item", a_cat:"Category", a_bn:"Bangla title", a_en:"English title", a_d:"Details", a_ph:"Phone number", a_lk:"Link (https://…)",
+    a_ai:"Tidy draft with AI", a_save:"Save to drafts", a_drafts:"Drafts / Pending", a_live:"Published items", pub:"Publish Now (প্রকাশ করুন)", del:"Delete", unp:"Unpublish",
+    saved:"Saved to drafts", published:"Published", needT:"Add at least one title", aiOff:"Backend offline, used local formatter", nodr:"No drafts",
+    badLink:"Link must start with https://", warnLink:"Warning: a government item link is not .gov.bd",
+    secNote:"This admin panel is stored only in your browser. To go live for everyone, connect it to a backend with login.",
+    chatHi:"Hello! I can help with calculators, emergency numbers or government services.", send:"Send", typeph:"Type here…", listen:"🔊 Listen", offline:"(Demo reply: backend not connected)",
+    micNo:"Voice input is not supported in this browser", ttsNo:"Listening is not supported in this browser", rec:"Listening…", close:"Close"
+  }
+};
+Object.assign(T.bn, {wake:"সার্ভার জাগানো হচ্ছে, ৩০–৫০ সেকেন্ড লাগতে পারে…", ready:"সার্ভার প্রস্তুত", srvFail:"সার্ভারে সংযোগ হয়নি, আবার চেষ্টা করুন", login:"লগইন", key:"অ্যাডমিন মাস্টার কি", wrong:"ভুল কি বা অনুমতি নেই", logout:"লগআউট"});
+Object.assign(T.en, {wake:"Waking the server, this can take 30–50 seconds…", ready:"Server ready", srvFail:"Could not reach the server, try again", login:"Log in", key:"Admin master key", wrong:"Wrong key or not allowed", logout:"Log out"});
+const t = k => T[lang][k] ?? T.bn[k] ?? k;
+
+/* ===== Data ===== */
+const TOOLS = [
+  {id:"age", ic:"cake", c:"blue", bn:"বয়স হিসাব", en:"Age Calculator", kw:"age birthday জন্ম বয়স"},
+  {id:"land", ic:"land", c:"blue", bn:"জমির পরিমাপ", en:"Land Converter", kw:"land katha bigha shotok জমি কাঠা বিঘা শতাংশ"},
+  {id:"emi", ic:"coin", c:"blue", bn:"EMI / সঞ্চয়", en:"EMI & Savings", kw:"emi loan dps savings ঋণ কিস্তি সঞ্চয়"}
+];
+const DIRS = [
+  {id:"emergency", ic:"siren", c:"green", bn:"জরুরি নম্বর", en:"Emergency Numbers"},
+  {id:"doctor", ic:"doc", c:"green", bn:"ডাক্তারের চেম্বার", en:"Doctor Chambers"},
+  {id:"transport", ic:"bus", c:"green", bn:"বাস ও যাতায়াত", en:"Bus & Transport"}
+];
+const SUBS = {emergency:[["fire","ফায়ার সার্ভিস","Fire Service"],["police","থানা/পুলিশ","Police"],["ambulance","অ্যাম্বুলেন্স","Ambulance"],["blood","ব্লাড ব্যাংক","Blood Bank"],["help","হেল্পলাইন","Helpline"]],
+  doctor:[["med","মেডিসিন","Medicine"],["child","শিশু","Child"],["gyn","গাইনি","Gynae"],["eye","চক্ষু","Eye"]],
+  transport:[["bus","বাস","Bus"],["launch","লঞ্চ/ট্রেন","Launch/Train"],["local","লোকাল","Local"]]};
+const GOV = [
+  {id:"nid", ic:"id", c:"purple", bn:"জাতীয় পরিচয়পত্র", en:"National ID (NID)", site:"https://services.nidw.gov.bd",
+   steps:[["জন্ম নিবন্ধন সনদের কপি","Birth registration certificate copy"],["পাসপোর্ট সাইজ ছবি ও পিতা-মাতার NID নম্বর","Photo and parents' NID numbers"],["ঠিকানার প্রমাণ (বিদ্যুৎ/গ্যাস বিল)","Address proof (utility bill)"],["শিক্ষাগত সনদ বা SSC সনদ","Education certificate"],["অনলাইনে ফর্ম পূরণ ও ছবি তোলার তারিখ নেওয়া","Fill the online form and book biometric visit"]]},
+  {id:"passport", ic:"pass", c:"purple", bn:"পাসপোর্ট", en:"Passport", site:"https://www.epassport.gov.bd",
+   steps:[["NID বা জন্ম নিবন্ধন (অনলাইন)","NID or online birth registration"],["অনলাইন আবেদন ফর্ম পূরণ","Fill the online application"],["ব্যাংকে বা অনলাইনে নির্ধারিত ফি জমা","Pay the official fee"],["বায়োমেট্রিকের তারিখে অফিসে যাওয়া","Attend biometric appointment"],["পুরনো পাসপোর্ট থাকলে সঙ্গে আনা","Bring old passport if any"]]},
+  {id:"birth", ic:"baby", c:"purple", bn:"জন্ম নিবন্ধন", en:"Birth Registration", site:"https://bdris.gov.bd",
+   steps:[["হাসপাতালের জন্ম সনদ বা টিকা কার্ড","Hospital birth slip or vaccination card"],["পিতা-মাতার NID/জন্ম নিবন্ধন","Parents' NID or birth registration"],["স্থায়ী ও বর্তমান ঠিকানা","Permanent and present address"],["অনলাইনে আবেদন, ইউনিয়ন/পৌরসভায় জমা","Apply online, submit at union or municipality"],["আবেদনের প্রিন্ট কপি সংরক্ষণ","Keep the application print"]]},
+  {id:"license", ic:"car", c:"purple", bn:"ড্রাইভিং লাইসেন্স", en:"Driving License", site:"https://bsp.brta.gov.bd",
+   steps:[["বয়স ১৮+ (মোটরসাইকেল) ও NID","Age 18+ and NID"],["লার্নার আবেদন ও ফি","Learner application and fee"],["স্বাস্থ্য সনদ ও ছবি","Medical certificate and photo"],["লিখিত ও ব্যবহারিক পরীক্ষার তারিখ","Written and driving test dates"],["পাস করে স্মার্ট কার্ডের ফি দেওয়া","Pay for smart card after passing"]]}
+];
+const SEED = [
+  {id:"s1",cat:"emergency",sub:"fire",bn:"ফায়ার সার্ভিস",en:"Fire Service",d:"২৪ ঘণ্টা",ph:"16163"},
+  {id:"s2",cat:"emergency",sub:"police",bn:"জাতীয় জরুরি সেবা (পুলিশ)",en:"National Emergency (Police)",d:"২৪ ঘণ্টা",ph:"999"},
+  {id:"s3",cat:"emergency",sub:"ambulance",bn:"অ্যাম্বুলেন্স (নমুনা)",en:"Ambulance (sample)",d:"নমুনা নম্বর",ph:"01700-000001"},
+  {id:"s4",cat:"emergency",sub:"blood",bn:"ব্লাড ব্যাংক (নমুনা)",en:"Blood Bank (sample)",d:"নমুনা নম্বর",ph:"01700-000002"},
+  {id:"s5",cat:"emergency",sub:"help",bn:"নারী ও শিশু সহায়তা",en:"Women & Child Helpline",d:"২৪ ঘণ্টা",ph:"109"},
+  {id:"s6",cat:"emergency",sub:"help",bn:"স্বাস্থ্য বাতায়ন",en:"Health Helpline",d:"২৪ ঘণ্টা",ph:"16263"},
+  {id:"s7",cat:"doctor",sub:"med",bn:"ডা. নমুনা রহমান",en:"Dr. Sample Rahman",d:"মেডিসিন, সন্ধ্যা ৫টা–৯টা, শনি–বৃহঃ (নমুনা)",ph:"01700-000003"},
+  {id:"s8",cat:"doctor",sub:"child",bn:"ডা. নমুনা খাতুন",en:"Dr. Sample Khatun",d:"শিশু রোগ, বিকাল ৪টা–৮টা (নমুনা)",ph:"01700-000004"},
+  {id:"s9",cat:"doctor",sub:"eye",bn:"ডা. নমুনা আহমেদ",en:"Dr. Sample Ahmed",d:"চক্ষু, সকাল ১০টা–১টা (নমুনা)",ph:"01700-000005"},
+  {id:"s10",cat:"transport",sub:"bus",bn:"শহর–ঢাকা বাস (নমুনা)",en:"City–Dhaka bus (sample)",d:"সকাল ৬:০০ থেকে রাত ১০:০০, প্রতি ৩০ মিনিটে",ph:""},
+  {id:"s11",cat:"transport",sub:"launch",bn:"লঞ্চ/ট্রেন (নমুনা)",en:"Launch/Train (sample)",d:"রাত ৮:৩০ ছাড়ে, ভোর ৫:০০ পৌঁছায়",ph:""},
+  {id:"s12",cat:"transport",sub:"local",bn:"লোকাল অটো (নমুনা)",en:"Local auto (sample)",d:"বাজার–স্টেশন, সারাদিন",ph:""}
+];
+let live = [], drafts = [];
+try { live = JSON.parse(localStorage.getItem("live") || "null") || SEED.slice(); drafts = JSON.parse(localStorage.getItem("drafts") || "[]"); } catch (e) { live = SEED.slice(); }
+const save = () => { try { localStorage.setItem("live", JSON.stringify(live)); localStorage.setItem("drafts", JSON.stringify(drafts)); } catch (e) {}
+  if (CONFIG.FIREBASE_URL) fetch(CONFIG.FIREBASE_URL, {method:"PUT", body:JSON.stringify({live})}).catch(() => {}); };
+const nm = o => (lang === "bn" ? o.bn || o.en : o.en || o.bn) || "";
+const nm2 = o => (lang === "bn" ? o.en : o.bn) || "";
+const toast = m => { const e = $("#toast"); e.textContent = m; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 2600); };
+</script>
+<script>
+const fmt = (n, d = 2) => (isFinite(n) ? n : 0).toLocaleString(lang === "bn" ? "bn-BD" : "en-IN", {maximumFractionDigits: d});
+const money = n => "৳ " + fmt(Math.round(n), 0);
+let cur = null; // current sheet renderer, re-run on language change
+
+function tile(act, id, ic, c, o) {
+  return `<button class="tile" data-act="${act}" data-id="${esc(id)}">${ico(ic, c)}<span class="lbl"><span class="bn">${esc(o.bn)}</span><span class="en">${esc(o.en)}</span></span></button>`;
+}
+function renderHome() {
+  $("#g1").innerHTML = TOOLS.map(x => tile("tool", x.id, x.ic, x.c, x)).join("");
+  $("#g2").innerHTML = DIRS.map(x => tile("dir", x.id, x.ic, x.c, x)).join("");
+  const extra = live.filter(i => i.cat === "gov");
+  $("#g3").innerHTML = GOV.map(x => tile("gov", x.id, x.ic, x.c, x)).join("") + extra.map(x => tile("item", x.id, "shield", "purple", x)).join("");
+  $("#h1i").innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I.coin}</svg>`;
+  $("#h2i").innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I.pin}</svg>`;
+  $("#h3i").innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I.shield}</svg>`;
+  $("#fabi").innerHTML = `<svg viewBox="0 0 24 24">${I.ai}</svg>`;
+  badge();
+}
+function badge() {
+  const n = drafts.length, b = $("#pbadge"), bar = $("#pendBar");
+  b.hidden = !n; b.textContent = fmt(n, 0);
+  bar.classList.toggle("on", n > 0);
+  bar.textContent = n ? "🔔 " + fmt(n, 0) + t("pend") : "";
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i]").forEach(e => e.textContent = t(e.dataset.i));
+  $("#q").placeholder = t("ph");
+  $("#lb").setAttribute("aria-pressed", lang === "bn"); $("#le").setAttribute("aria-pressed", lang === "en");
+  renderHome(); search();
+  if ($("#sheet").classList.contains("on") && cur) cur();
+}
+function openSheet(bn, en, ic, c, html, mount) {
+  $("#panel").innerHTML = `<div class="ph">${ico(ic, c, 44)}<h3>${esc(bn)}<small>${esc(en)}</small></h3><button class="x" data-act="close" aria-label="${t("close")}">✕</button></div>${html}`;
+  $("#sheet").classList.add("on"); if (mount) mount($("#panel"));
+}
+const closeSheet = () => { $("#sheet").classList.remove("on"); cur = null; if (window.speechSynthesis) speechSynthesis.cancel(); };
+
+/* ===== Tools ===== */
+function toolAge() {
+  cur = toolAge; const today = new Date().toISOString().slice(0, 10);
+  openSheet("বয়স হিসাব", "Age Calculator", "cake", "blue", `<div class="card"><div class="row">
+    <div><label for="dob">${t("age_dob")}</label><input id="dob" type="date" max="${today}"></div>
+    <div><label for="on">${t("age_on")}</label><input id="on" type="date" value="${today}"></div></div>
+    <div class="btns"><button class="btn" id="go">${t("calc")}</button></div><div class="out" id="o"></div></div>`, p => {
+    $("#go", p).onclick = () => {
+      const a = new Date($("#dob", p).value), b = new Date($("#on", p).value);
+      if (isNaN(a) || isNaN(b) || b < a) { $("#o", p).innerHTML = `<div class="note red">${t("age_dob")}?</div>`; return; }
+      let y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth(), d = b.getDate() - a.getDate();
+      if (d < 0) { m--; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); }
+      if (m < 0) { y--; m += 12; }
+      const U = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()), DAY = 864e5;
+      let nx = new Date(b.getFullYear(), a.getMonth(), a.getDate()); if (U(nx) < U(b)) nx = new Date(b.getFullYear() + 1, a.getMonth(), a.getDate());
+      const k = (l, v) => `<div class="kpi"><span>${l}</span><b>${v}</b></div>`;
+      $("#o", p).innerHTML = k(t("years"), fmt(y, 0)) + k(t("months"), fmt(m, 0)) + k(t("days"), fmt(d, 0)) +
+        k(t("totdays"), fmt(Math.round((U(b) - U(a)) / DAY), 0)) + k(t("nextbd"), fmt(Math.round((U(nx) - U(b)) / DAY), 0) + " " + t("daysleft"));
+    };
+  });
+}
+function toolLand() {
+  cur = toolLand; const F = {sqft: 1, dec: 435.6, katha: 720, bigha: 14400};
+  openSheet("জমির পরিমাপ", "Land Converter", "land", "blue", `<div class="card"><div class="row">
+    <div><label for="v">${t("l_val")}</label><input id="v" type="number" min="0" step="any" inputmode="decimal" value="1"></div>
+    <div><label for="u">${t("l_unit")}</label><select id="u">${Object.keys(F).map(k => `<option value="${k}" ${k === "katha" ? "selected" : ""}>${t(k)}</option>`).join("")}</select></div></div>
+    <div class="out" id="o"></div><div class="note">${t("landnote")}</div></div>`, p => {
+    const run = () => { const sq = (parseFloat($("#v", p).value) || 0) * F[$("#u", p).value];
+      $("#o", p).innerHTML = Object.keys(F).map(k => `<div class="kpi"><span>${t(k)}</span><b>${fmt(sq / F[k], 3)}</b></div>`).join(""); };
+    $("#v", p).oninput = run; $("#u", p).onchange = run; run();
+  });
+}
+function toolEmi() {
+  cur = toolEmi; let mode = "emi";
+  openSheet("EMI / সঞ্চয়", "EMI & Savings", "coin", "blue", `<div class="tabs"><button class="chip" data-m="emi" aria-pressed="true">${t("emi")}</button><button class="chip" data-m="sav" aria-pressed="false">${t("sav")}</button></div><div class="card" id="f"></div>`, p => {
+    const draw = () => {
+      p.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === mode));
+      $("#f", p).innerHTML = `<div class="row"><div><label for="a">${t(mode === "emi" ? "p" : "dep")}</label><input id="a" type="number" min="0" inputmode="decimal" value="${mode === "emi" ? 500000 : 2000}"></div>
+        <div><label for="r">${t("r")}</label><input id="r" type="number" min="0" step="0.1" inputmode="decimal" value="${mode === "emi" ? 11 : 7}"></div>
+        <div><label for="n">${t("n")}</label><input id="n" type="number" min="1" step="1" inputmode="numeric" value="${mode === "emi" ? 36 : 60}"></div></div>
+        <div class="btns"><button class="btn" id="go">${t("calc")}</button></div><div class="out" id="o"></div>${mode === "sav" ? `<div class="note">${t("savnote")}</div>` : ""}`;
+      const run = () => {
+        const A = +$("#a", p).value || 0, r = (+$("#r", p).value || 0) / 1200, n = Math.max(1, Math.round(+$("#n", p).value || 1));
+        const k = (l, v) => `<div class="kpi"><span>${l}</span><b>${v}</b></div>`;
+        if (mode === "emi") {
+          const e = r ? A * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1) : A / n;
+          $("#o", p).innerHTML = k(t("emiM"), money(e)) + k(t("totI"), money(e * n - A)) + k(t("totP"), money(e * n));
+        } else {
+          const fv = r ? A * ((Math.pow(1 + r, n) - 1) / r) * (1 + r) : A * n;
+          $("#o", p).innerHTML = k(t("mat"), money(fv)) + k(t("dpd"), money(A * n)) + k(t("prof"), money(fv - A * n));
+        }
+      };
+      $("#go", p).onclick = run; p.querySelectorAll("#f input").forEach(i => i.oninput = run); run();
+    };
+    p.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); }); draw();
+  });
+}
+
+/* ===== Directory ===== */
+function itemHtml(i) {
+  const isNew = i.id.startsWith("u");
+  return `<div class="item"><div class="t"><b>${esc(nm(i))}</b><small>${esc(nm2(i))}</small>${i.d ? `<p>${esc(i.d)}</p>` : ""}
+    ${i.ph ? `<p><a href="tel:${esc(i.ph.replace(/[^\d+]/g, ""))}" class="en">📞 ${esc(i.ph)}</a></p>` : ""}
+    ${i.link ? `<p><a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(i.link)}</a></p>` : ""}${isNew ? `<span class="tag new">NEW</span>` : ""}</div></div>`;
+}
+function openDir(id, sub = "all") {
+  cur = () => openDir(id, sub); const D = DIRS.find(x => x.id === id);
+  const chips = [["all", t("all"), "All"], ...SUBS[id]].map(s => `<button class="chip" data-sub="${s[0]}" aria-pressed="${s[0] === sub}">${esc(lang === "bn" ? s[1] : s[2] || s[1])}</button>`).join("");
+  const list = live.filter(i => i.cat === id && (sub === "all" || i.sub === sub));
+  openSheet(D.bn, D.en, D.ic, D.c, `<div class="chips">${chips}</div>${list.map(itemHtml).join("") || `<div class="note">${t("none")}</div>`}<div class="note">${t("sample")}</div>`,
+    p => p.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => openDir(id, b.dataset.sub)));
+}
+function openItem(id) {
+  const i = live.find(x => x.id === id); if (!i) return; cur = () => openItem(id);
+  openSheet(i.bn || i.en, i.en || i.bn, "shield", "purple", itemHtml(i) + (i.cat === "gov" ? `<div class="note red">${t("govwarn")}</div>` : ""));
+}
+
+/* ===== Government ===== */
+function openGov(id) {
+  const g = GOV.find(x => x.id === id); cur = () => openGov(id);
+  openSheet(g.bn, g.en, g.ic, g.c, `<div class="note red">${t("govwarn")}</div><div class="card"><b>${t("plan")}</b><ul class="chk">${g.steps.map((s, i) =>
+    `<li><input type="checkbox" id="c${i}"><label for="c${i}" style="font-weight:500;margin:0">${esc(lang === "bn" ? s[0] : s[1])}</label></li>`).join("")}</ul></div>
+    <div class="card"><b>${t("official")}</b><p><a class="en" style="color:var(--blue);font-weight:600" href="${g.site}" target="_blank" rel="noopener noreferrer">${g.site.replace("https://", "")}</a></p><div class="note">${t("verify")}</div></div>`);
+}
+
+/* ===== Search ===== */
+function search() {
+  const q = $("#q").value.trim().toLowerCase(), box = $("#results");
+  if (!q) { box.classList.remove("on"); box.innerHTML = ""; return; }
+  const R = [];
+  TOOLS.forEach(x => /*tool*/ (x.bn + x.en + x.kw).toLowerCase().includes(q) && R.push({a: "tool", id: x.id, ic: x.ic, c: x.c, bn: x.bn, en: x.en}));
+  DIRS.forEach(x => (x.bn + x.en).toLowerCase().includes(q) && R.push({a: "dir", id: x.id, ic: x.ic, c: x.c, bn: x.bn, en: x.en}));
+  GOV.forEach(x => (x.bn + x.en + x.steps.join(" ")).toLowerCase().includes(q) && R.push({a: "gov", id: x.id, ic: x.ic, c: x.c, bn: x.bn, en: x.en}));
+  live.forEach(x => (x.bn + " " + x.en + " " + (x.d || "") + " " + (x.ph || "")).toLowerCase().includes(q) &&
+    R.push({a: x.cat === "gov" ? "item" : "dir", id: x.cat === "gov" ? x.id : x.cat, ic: x.cat === "gov" ? "shield" : x.cat === "doctor" ? "doc" : x.cat === "transport" ? "bus" : "siren", c: x.cat === "gov" ? "purple" : "green", bn: x.bn || x.en, en: x.en || x.bn}));
+  box.innerHTML = R.length ? R.slice(0, 12).map(r => `<button class="res" data-act="${r.a}" data-id="${esc(r.id)}">${ico(r.ic, r.c, 40)}<span class="t"><b>${esc(nm(r))}</b><small>${esc(nm2(r))}</small></span></button>`).join("") : `<div class="note">${t("none")}</div>`;
+  box.classList.add("on");
+}
+</script>
+<script>
+/* ===== Admin: one form, drafts, one-click publish ===== */
+const CATS = [["emergency","জরুরি নম্বর","Emergency"],["doctor","ডাক্তার","Doctor"],["transport","যাতায়াত","Transport"],["gov","সরকারি সেবা","Government"]];
+const isGovLink = u => { try { return new URL(u).hostname.endsWith(".gov.bd"); } catch (e) { return false; } };
+const catName = c => { const x = CATS.find(k => k[0] === c); return x ? (lang === "bn" ? x[1] : x[2]) : c; };
+async function post(url, body, admin, keyOverride) {
+  const ctl = new AbortController(), id = setTimeout(() => ctl.abort(), CONFIG.TIMEOUT_MS), h = {"Content-Type": "application/json"};
+  if (admin) h["X-Admin-Key"] = keyOverride || adminKey;
+  try { const r = await fetch(url, {method: "POST", headers: h, body: JSON.stringify(body), signal: ctl.signal});
+    if (!r.ok) { const e = new Error(r.status); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(id); }
+}
+function localTidy(f) {
+  const sp = s => (s || "").replace(/\s+/g, " ").trim();
+  let ph = sp(f.ph).replace(/[^\d+\-\s]/g, ""), link = sp(f.link);
+  if (link && !/^https?:\/\//i.test(link) && /\.[a-z]{2,}/i.test(link)) link = "https://" + link;
+  let en = sp(f.en); en = en.charAt(0).toUpperCase() + en.slice(1);
+  const bn = sp(f.bn); let d = sp(f.d);
+  return {...f, bn: bn || en, en: en || bn, d, ph, link};
+}
+function readForm(p) { return {cat: $("#fc", p).value, bn: $("#fb", p).value, en: $("#fe", p).value, d: $("#fd", p).value, ph: $("#fp", p).value, link: $("#fl", p).value}; }
+function writeForm(p, f) { $("#fb", p).value = f.bn; $("#fe", p).value = f.en; $("#fd", p).value = f.d; $("#fp", p).value = f.ph; $("#fl", p).value = f.link; }
+function openLogin() {
+  cur = openLogin;
+  openSheet(t("a_title"), "Admin & Drafts", "shield", "orange", `<div class="card"><label for="ak">${t("key")}</label><input id="ak" type="password" autocomplete="current-password" class="en"><div class="btns"><button class="btn" id="lg">${t("login")}</button></div></div>`, p => {
+    const go = async () => { const k = $("#ak", p).value; if (!k) return;
+      try { await post(CONFIG.BASE_URL.replace(/\/+$/, "") + "/api/admin/check", {}, true, k); adminKey = k; try { sessionStorage.setItem("ak", k); } catch (x) {} openAdmin(); }
+      catch (e) { toast(e.status === 401 || e.status === 403 ? t("wrong") : t("srvFail")); } };
+    $("#lg", p).onclick = go; $("#ak", p).onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+}
+function openAdmin() {
+  if (CONFIG.BASE_URL && !adminKey) return openLogin();
+  cur = openAdmin;
+  const mine = live.filter(i => i.id.startsWith("u"));
+  const dl = drafts.map(d => `<div class="item"><div class="t"><b>${esc(d.bn || d.en)}</b><small>${esc(d.en || d.bn)}</small><span class="tag">${esc(catName(d.cat))}</span>
+    ${d.d ? `<p>${esc(d.d)}</p>` : ""}${d.ph ? `<p class="en">📞 ${esc(d.ph)}</p>` : ""}${d.link ? `<p>🔗 ${esc(d.link)}${d.cat === "gov" && !isGovLink(d.link) ? " ⚠" : ""}</p>` : ""}
+    <div class="btns"><button class="btn go" data-act="publish" data-id="${d.id}">${t("pub")}</button><button class="btn alt" data-act="deldraft" data-id="${d.id}">${t("del")}</button></div></div></div>`).join("");
+  const ll = mine.map(d => `<div class="item"><div class="t"><b>${esc(d.bn || d.en)}</b><span class="tag new">${esc(catName(d.cat))}</span></div>
+    <button class="btn alt" data-act="unpublish" data-id="${d.id}">${t("unp")}</button></div>`).join("");
+  openSheet(t("a_title"), "Admin & Drafts", "shield", "orange", `${CONFIG.BASE_URL ? `<div class="btns" style="margin:0 0 10px"><button class="btn alt" data-act="logout">${t("logout")}</button></div>` : `<div class="note">${t("secNote")}</div>`}
+    <div class="card"><b>${t("a_new")}</b><div class="row" style="margin-top:8px">
+      <div><label for="fc">${t("a_cat")}</label><select id="fc">${CATS.map(c => `<option value="${c[0]}">${lang === "bn" ? c[1] : c[2]}</option>`).join("")}</select></div>
+      <div><label for="fb">${t("a_bn")}</label><input id="fb" lang="bn"></div>
+      <div><label for="fe">${t("a_en")}</label><input id="fe" lang="en" class="en"></div></div>
+      <div style="margin-top:10px"><label for="fd">${t("a_d")}</label><textarea id="fd" rows="3"></textarea></div>
+      <div class="row" style="margin-top:10px"><div><label for="fp">${t("a_ph")}</label><input id="fp" inputmode="tel" class="en"></div>
+      <div><label for="fl">${t("a_lk")}</label><input id="fl" type="url" class="en" placeholder="https://"></div></div>
+      <div class="btns"><button class="btn alt" id="aiD">✨ ${t("a_ai")}</button><button class="btn" id="sv">${t("a_save")}</button></div></div>
+    <h4>${t("a_drafts")} (${fmt(drafts.length, 0)})</h4>${dl || `<div class="note">${t("nodr")}</div>`}
+    ${mine.length ? `<h4>${t("a_live")}</h4>${ll}` : ""}`, p => {
+    $("#aiD", p).onclick = async () => {
+      const f = readForm(p); if (!f.bn && !f.en) return toast(t("needT"));
+      let out;
+      try { if (!CONFIG.DRAFT_URL) throw 0; const r = await post(CONFIG.DRAFT_URL, {item: f}, true); out = r.item || localTidy(f); }
+      catch (e) { out = localTidy(f); toast(t("aiOff")); }
+      writeForm(p, out);
+    };
+    $("#sv", p).onclick = () => {
+      const f = readForm(p); if (!f.bn.trim() && !f.en.trim()) return toast(t("needT"));
+      if (f.link && !/^https:\/\//i.test(f.link)) return toast(t("badLink"));
+      if (f.cat === "gov" && f.link && !isGovLink(f.link)) toast(t("warnLink"));
+      const n = localTidy(f); if (n.cat !== "gov") n.sub = "other";
+      drafts.push({...n, id: "u" + Date.now().toString(36)}); save(); badge(); openAdmin();
+      if (!(f.cat === "gov" && f.link && !isGovLink(f.link))) toast(t("saved"));
+    };
+  });
+}
+async function publish(id) {
+  const i = drafts.findIndex(d => d.id === id); if (i < 0) return; const d = drafts[i];
+  if (d.cat === "gov" && d.link && !isGovLink(d.link)) return toast(t("warnLink"));
+  if (CONFIG.PUBLISH_URL) { try { await post(CONFIG.PUBLISH_URL, {item: d}, true); } catch (e) { return srvErr(e); } }
+  drafts.splice(i, 1); live.unshift(d); save(); badge(); renderHome(); openAdmin(); toast(t("published"));
+}
+function srvErr(e) {
+  if (e && (e.status === 401 || e.status === 403)) { adminKey = ""; try { sessionStorage.removeItem("ak"); } catch (x) {} toast(t("wrong")); openAdmin(); }
+  else toast(t("srvFail"));
+}
+
+/* ===== AI assistant ===== */
+let msgs = [], rec = null;
+const isBn = s => /[ঀ-৿]/.test(s);
+function demo(q) {
+  const b = isBn(q), s = q.toLowerCase(), has = (...k) => k.some(x => s.includes(x));
+  const A = (bn, en) => b ? bn : en;
+  if (has("পাসপোর্ট", "passport")) return A("পাসপোর্টের জন্য NID বা জন্ম নিবন্ধন, অনলাইন ফর্ম, ফি জমা ও বায়োমেট্রিক লাগবে। অফিশিয়াল সাইট: epassport.gov.bd। 'সরকারি সেবা' অংশে পুরো চেকলিস্ট আছে।", "For a passport you need NID or birth registration, the online form, the fee and a biometric visit. Official site: epassport.gov.bd. The full checklist is in Government Services.");
+  if (has("nid", "এনআইডি", "জাতীয় পরিচয়")) return A("NID-এর জন্য জন্ম নিবন্ধন, ছবি, ঠিকানার প্রমাণ ও পিতা-মাতার NID লাগে। আবেদন করুন services.nidw.gov.bd সাইটে।", "For NID you need a birth certificate, photo, address proof and parents' NID. Apply at services.nidw.gov.bd.");
+  if (has("জন্ম নিবন্ধন", "birth")) return A("জন্ম নিবন্ধনের জন্য হাসপাতালের স্লিপ, পিতা-মাতার পরিচয় ও ঠিকানা লাগে। আবেদন bdris.gov.bd-তে।", "Birth registration needs a hospital slip, parents' IDs and address. Apply at bdris.gov.bd.");
+  if (has("লাইসেন্স", "license", "licence", "driving")) return A("ড্রাইভিং লাইসেন্সে লার্নার আবেদন, স্বাস্থ্য সনদ, লিখিত ও ব্যবহারিক পরীক্ষা লাগে। সাইট: bsp.brta.gov.bd।", "A driving license needs a learner permit, medical certificate, then written and driving tests. Site: bsp.brta.gov.bd.");
+  if (has("ফায়ার", "fire", "পুলিশ", "থানা", "police", "999", "জরুরি", "emergency")) return A("জরুরি সেবা ৯৯৯, ফায়ার সার্ভিস ১৬১৬৩, নারী ও শিশু সহায়তা ১০৯। বিস্তারিত 'জরুরি নম্বর' অংশে।", "Emergency 999, Fire Service 16163, Women & Child helpline 109. More in Emergency Numbers.");
+  if (has("অ্যাম্বুলেন্স", "ambulance", "ব্লাড", "blood")) return A("ডিরেক্টরির 'জরুরি নম্বর' খুলে ক্যাটাগরি ফিল্টার বেছে নিন। এগুলো নমুনা নম্বর, ব্যবহারের আগে যাচাই করুন।", "Open Emergency Numbers and pick a category filter. Those are sample numbers, verify them before use.");
+  if (has("ডাক্তার", "doctor", "চেম্বার")) return A("'ডাক্তারের চেম্বার' অংশে ক্যাটাগরি অনুযায়ী ডাক্তার ও সময় দেখুন।", "See doctors and timings by category in Doctor Chambers.");
+  if (has("বাস", "bus", "ট্রেন", "লঞ্চ", "launch", "train")) return A("'বাস ও যাতায়াত' অংশে সময়সূচি আছে।", "Schedules are in Bus & Transport.");
+  if (has("বয়স", "age", "জন্মদিন")) return A("'বয়স হিসাব' টুলে জন্ম তারিখ দিলে বছর, মাস, দিন ও পরবর্তী জন্মদিন দেখাবে।", "The Age Calculator shows years, months, days and days to your next birthday.");
+  if (has("জমি", "কাঠা", "বিঘা", "শতাংশ", "land", "katha", "bigha", "decimal")) return A("১ শতাংশ = ৪৩৫.৬ বর্গফুট, ১ কাঠা = ৭২০ বর্গফুট, ১ বিঘা = ২০ কাঠা (অঞ্চলভেদে ভিন্ন হতে পারে)। 'জমির পরিমাপ' টুলে রূপান্তর করুন।", "1 decimal = 435.6 sq ft, 1 katha = 720 sq ft, 1 bigha = 20 katha (varies by region). Use the Land Converter.");
+  if (has("emi", "ঋণ", "কিস্তি", "loan", "dps", "সঞ্চয়", "saving")) return A("'EMI / সঞ্চয়' টুলে ঋণের কিস্তি বা DPS-এর মেয়াদান্তে প্রাপ্য হিসাব করুন।", "Use the EMI & Savings tool for loan instalments or DPS maturity.");
+  if (has("হ্যালো", "হাই", "সালাম", "hello", "hi", "hey")) return A("আসসালামু আলাইকুম! কী জানতে চান?", "Hello! What would you like to know?");
+  return A("আমি টুলস, জরুরি নম্বর আর সরকারি সেবা নিয়ে সাহায্য করতে পারি। যেমন: 'পাসপোর্টে কী লাগে?'", "I can help with tools, emergency numbers and government services. Try: 'What do I need for a passport?'");
+}
+async function ask(q) {
+  const b = isBn(q);
+  try { if (!CONFIG.AI_URL) throw 0; const r = await post(CONFIG.AI_URL, {message: q, lang: b ? "bn" : "en"}); return {text: r.reply || r.answer || demo(q), b}; }
+  catch (e) { return {text: demo(q) + "\n" + t("offline"), b}; }
+}
+function chatHtml() {
+  return msgs.map((m, i) => `<div class="m ${m.r}">${esc(m.text)}${m.r === "a" ? `<button class="listen" data-act="listen" data-id="${i}">${t("listen")} / Listen</button>` : ""}</div>`).join("");
+}
+function openChat() {
+  cur = openChat; if (!msgs.length) msgs.push({r: "a", text: t("chatHi"), b: lang === "bn"});
+  openSheet("AI সহায়ক", "AI Assistant", "ai", "orange", `<div class="card"><div id="chat">${chatHtml()}</div>
+    <div class="chatbar"><input id="ci" aria-label="${t("typeph")}" placeholder="${t("typeph")}" autocomplete="off"><button class="mic" id="mic" aria-label="Voice">🎤</button><button class="btn" id="cs">${t("send")}</button></div></div>`, p => {
+    const chat = $("#chat", p), ci = $("#ci", p); chat.scrollTop = chat.scrollHeight;
+    const send = async txt => {
+      txt = (txt || ci.value).trim(); if (!txt) return; ci.value = "";
+      msgs.push({r: "u", text: txt}); chat.innerHTML = chatHtml() + `<div class="m a">…</div>`; chat.scrollTop = chat.scrollHeight;
+      const a = await ask(txt); msgs.push({r: "a", text: a.text, b: a.b});
+      if ($("#chat")) { $("#chat").innerHTML = chatHtml(); $("#chat").scrollTop = $("#chat").scrollHeight; }
+    };
+    $("#cs", p).onclick = () => send(); ci.onkeydown = e => { if (e.key === "Enter") send(); };
+    $("#mic", p).onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast(t("micNo"));
+      if (rec) { rec.stop(); return; }
+      try { rec = new SR(); rec.lang = lang === "bn" ? "bn-BD" : "en-US"; rec.interimResults = false;
+        rec.onstart = () => { $("#mic").classList.add("rec"); toast(t("rec")); };
+        rec.onresult = e => send(e.results[0][0].transcript);
+        rec.onerror = () => toast(t("micNo")); rec.onend = () => { rec = null; const m = $("#mic"); m && m.classList.remove("rec"); };
+        rec.start(); } catch (e) { rec = null; toast(t("micNo")); }
+    };
+  });
+}
+function listen(i) {
+  const m = msgs[i]; if (!m) return; if (!window.speechSynthesis) return toast(t("ttsNo"));
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(m.text.replace(/\n\(.*\)$/, ""));
+  const L = m.b ? "bn" : "en"; u.lang = L === "bn" ? "bn-BD" : "en-US";
+  const v = speechSynthesis.getVoices().find(x => x.lang.toLowerCase().startsWith(L)); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+/* ===== Events ===== */
+document.addEventListener("click", e => {
+  if (e.target.id === "sheet") return closeSheet();
+  const el = e.target.closest("[data-act]"); if (!el) return; const id = el.dataset.id;
+  ({close: closeSheet, tool: () => ({age: toolAge, land: toolLand, emi: toolEmi}[id])(), dir: () => openDir(id), gov: () => openGov(id), item: () => openItem(id),
+    publish: () => publish(id), listen: () => listen(+id),
+    logout: () => { adminKey = ""; try { sessionStorage.removeItem("ak"); } catch (x) {} closeSheet(); },
+    deldraft: () => { drafts = drafts.filter(d => d.id !== id); save(); badge(); openAdmin(); },
+    unpublish: async () => { const d = live.find(x => x.id === id);
+      if (CONFIG.BASE_URL) { try { await post(CONFIG.BASE_URL.replace(/\/+$/, "") + "/api/unpublish", {id}, true); } catch (e) { return srvErr(e); } }
+      live = live.filter(x => x.id !== id); if (d) drafts.push(d); save(); badge(); renderHome(); openAdmin(); }}[el.dataset.act] || (() => {}))();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+$("#q").addEventListener("input", search);
+$("#fab").onclick = openChat; $("#adminBtn").onclick = openAdmin; $("#pendBar").onclick = openAdmin;
+$("#lb").onclick = () => setLang("bn"); $("#le").onclick = () => setLang("en");
+function setLang(l) { lang = l; try { localStorage.setItem("lang", l); } catch (e) {} applyLang(); }
+if (window.speechSynthesis) speechSynthesis.getVoices();
+applyLang();
+function wake() {
+  if (!CONFIG.BASE_URL) return; const B = CONFIG.BASE_URL.replace(/\/+$/, ""), s = $("#srv"); s.hidden = false; s.textContent = "⏳ " + t("wake");
+  const ctl = new AbortController(), id = setTimeout(() => ctl.abort(), 75000);
+  fetch(B + "/api/health", {signal: ctl.signal})
+    .then(r => { if (!r.ok) throw 0; s.textContent = "✅ " + t("ready"); setTimeout(() => { s.hidden = true; }, 2500); return fetch(B + "/api/items"); })
+    .then(r => r.json())
+    .then(j => { (j.items || []).forEach(x => { if (!live.some(l => l.id === x.id)) live.push(x); }); renderHome(); search(); })
+    .catch(() => { s.textContent = "⚠ " + t("srvFail"); })
+    .finally(() => clearTimeout(id));
+}
+wake();
+</script>
