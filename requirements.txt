@@ -1,8 +1,0 @@
-flask
-flask-cors
-requests
-google-genai
-gunicorn
-moviepy
-edge-tts
-cryptography
